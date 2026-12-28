@@ -1,6 +1,7 @@
 # Plan: connect Gmail
 
-Status: **In progress**, 2026-12-28. Step 1 is built, but not yet tried with a real account.
+Status: **In progress**, 2026-12-28. Step 1 works with a real account. Still to check: that it
+still works two hours later.
 
 ## Goal
 
@@ -137,11 +138,14 @@ Separate work, not part of this plan:
 
 ## Open questions
 
-Google's pages do not settle these. Step 1 tests the first two in the first hour:
+Answered in step 1, on 2026-12-28:
 
-- Does searching work with read permission alone? Google confirms it for reading a conversation, but its
-  setup page lists more permissions. If not, we stop and decide before granting more.
-- Does Personal mode work with a normal @gmail.com account? It is implied, but not stated.
+- Searching works with read permission alone. Creating a draft is refused: "insufficient
+  authentication scopes".
+- Personal mode works with a normal @gmail.com account.
+
+Still open:
+
 - Do the February rules cover ordinary Gmail accounts, or only Workspace? Using MCP is right either way.
 
 ## Sources

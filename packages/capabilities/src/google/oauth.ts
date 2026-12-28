@@ -105,7 +105,7 @@ export function createGoogleOAuth(client: GoogleClient, tokens = TOKENS): Google
             throw new Error(
               granted.includes(GMAIL_READ)
                 ? `Google gave more access than reading: ${granted.join(", ")}`
-                : "Reading email was not allowed. Try again and tick the box for reading email.",
+                : `Reading email was not allowed. Try again and tick the box for reading email. Google allowed: ${scope || "nothing"}`,
             );
           }
           return { account: emailFrom(idToken), refreshToken };
