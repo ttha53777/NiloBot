@@ -7,9 +7,8 @@ import { eq } from "drizzle-orm";
 
 const LIMITS: Record<WebsiteReport["limits"][number], string> = {
   "page-limit": "The site has more pages than I read.",
-  "time-limit": "The site was slow, so I stopped before reading everything.",
-  "crawl-delay":
-    "The site asks crawlers to pause between pages, so I ran out of time before reading everything.",
+  "time-limit": "I ran out of time before reading everything.",
+  "links-unchecked": "There were more links and images than I had time to check.",
   robots: "The site asks crawlers to stay out of some or all pages, so I did not read those.",
   refused: "Some pages turned me away.",
   unreachable: "Some pages did not load for me. That may be a problem on my side.",
@@ -19,10 +18,10 @@ const LIMITS: Record<WebsiteReport["limits"][number], string> = {
 const HEADINGS = { high: "FIX FIRST", medium: "WORTH FIXING", low: "NICE TO HAVE" };
 const MAX_EVIDENCE = 5;
 
-function print({ siteUrl, pagesRead, findings, limits }: WebsiteReport): void {
+function print({ siteUrl, pagesRead, findings, limits }: WebsiteReport, ms: number): void {
   console.log(`\n${siteUrl}`);
   console.log(
-    `Read ${pagesRead} ${pagesRead === 1 ? "page" : "pages"}, found ${findings.length} ${findings.length === 1 ? "problem" : "problems"}.`,
+    `Read ${pagesRead} ${pagesRead === 1 ? "page" : "pages"}, found ${findings.length} ${findings.length === 1 ? "problem" : "problems"} in ${(ms / 1000).toFixed(1)} seconds.`,
   );
   let severity = "";
   for (const [index, finding] of findings.entries()) {
@@ -66,8 +65,9 @@ if (!address) {
   const database = connect(databaseUrl);
   try {
     const companyId = await findOrAddCompany(database.db, siteName(address));
-    console.log("Reading the website. This can take up to 5 minutes.");
-    print(await checkWebsite(database.db, { companyId, address }));
+    const started = performance.now();
+    const report = await checkWebsite(database.db, { companyId, address });
+    print(report, performance.now() - started);
   } catch (error) {
     if (!(error instanceof CrawlError)) throw error;
     console.error(error.message);

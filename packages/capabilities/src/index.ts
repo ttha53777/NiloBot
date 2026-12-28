@@ -4,9 +4,15 @@ export {
   crawlSite,
   CrawlError,
   siteName,
+  type BrokenLink,
   type CrawlLimit,
   type CrawlOptions,
   type SiteCrawl,
   type SitePage,
 } from "./crawl-site.js";
-export { BlockedUrlError, fetchPublicUrl, type PublicPage } from "./public-fetch.js";
+export {
+  BlockedUrlError,
+  fetchPublicUrl,
+  type PublicFetch,
+  type PublicPage,
+} from "./public-fetch.js";

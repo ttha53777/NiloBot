@@ -1,7 +1,12 @@
-import { setTimeout as delay } from "node:timers/promises";
 import robotsParser from "robots-parser";
-import { BlockedUrlError, fetchPublicUrl, type PublicPage } from "./public-fetch.js";
-import { readPage, type PageLink, type SitePage } from "./read-page.js";
+import {
+  BlockedUrlError,
+  PrivateAddressError,
+  fetchPublicUrl,
+  type PublicFetch,
+  type PublicPage,
+} from "./public-fetch.js";
+import { readPage, type SitePage } from "./read-page.js";
 
 export type { SitePage } from "./read-page.js";
 
@@ -15,8 +20,8 @@ export type CrawlLimit =
   /** There were more pages than we read. */
   | "page-limit"
   | "time-limit"
-  /** The site asks crawlers to pause between pages, so time ran out. */
-  | "crawl-delay"
+  /** Some links and images were not checked. */
+  | "links-unchecked"
   /** robots.txt asks us not to read some pages. */
   | "robots"
   /** Some pages turned us away. */
@@ -26,13 +31,22 @@ export type CrawlLimit =
   /** Some pages show their content only after scripts run. */
   | "needs-browser";
 
+/** Something that is missing (404, 410), failed (5xx) or unreachable for everyone, both times. */
+export interface BrokenLink {
+  kind: "page" | "other-site" | "image";
+  url: string;
+  /** Null when the website it points to does not exist. */
+  status: number | null;
+  /** The pages that link to it or show it. */
+  linkedFrom: string[];
+}
+
 export interface SiteCrawl {
   /** The homepage, after redirects. */
   siteUrl: string;
   /** Pages we read, homepage first. Empty if robots.txt does not allow us in. */
   pages: SitePage[];
-  /** Linked pages that are missing (404, 410) or failed twice (5xx). */
-  broken: { url: string; status: number; linkedFrom: string[] }[];
+  broken: BrokenLink[];
   /** False when the plain http address works and does not lead to https. */
   redirectsToHttps: boolean;
   /** robots.txt keeps Google away from the homepage. */
@@ -43,12 +57,18 @@ export interface SiteCrawl {
 export interface CrawlOptions {
   /** Includes missing and failing pages. */
   maxPages?: number;
-  maxMs?: number;
-  fetchPage?: (url: string) => Promise<PublicPage>;
+  /** Links and images to check without reading them. */
+  maxChecks?: number;
+  /** Time for everything. The homepage may take longer, since there is no report without it. */
+  budgetMs?: number;
+  fetchPage?: PublicFetch;
 }
 
-const CONCURRENCY = 3;
-const MAX_CRAWL_DELAY_SECONDS = 10;
+const CONCURRENCY = 10;
+// For sites that ask crawlers to go slowly.
+const GENTLE_CONCURRENCY = 3;
+const HOMEPAGE_TIMEOUT_MS = 8_000;
+const MAX_CHECKS_PER_OTHER_SITE = 5;
 const FILE = /\.(?!html?$|php$|aspx?$|jsp$)[a-z0-9]{2,5}$/i;
 // Links like these can change something on a badly built site, even though we only read.
 const ACTION =
@@ -56,6 +76,9 @@ const ACTION =
 
 // Every shop and login system has these, and they say nothing about the business.
 const UTILITY = /\/(cart|basket|checkout|my-account|account|log-?in|sign-?in|wp-login\.php)(\/|$)/i;
+// Buttons that open another app, and a site that turns away everything but browsers.
+const NOT_CHECKABLE =
+  /\/calendar\/(render|action)|[/.]share(r|Article)?([/?.]|$)|\/intent\/|[/.]linkedin\.com\//i;
 // Added by ads and newsletters. Following them would count as a click and repeat pages.
 const TRACKING = /^(utm_.*|gad_.*|gclid|gbraid|wbraid|fbclid|msclkid|mc_[ce]id)$/i;
 
@@ -72,21 +95,49 @@ const pageKey = (url: string) => {
   const { pathname, search } = new URL(url);
   return pathname.replace(/\/(index\.(html?|php))?$/i, "") + search;
 };
+const isGone = (status: number) => status === 404 || status === 410;
+/** Its name is not registered, or it points into a private network. */
+const leadsNowhere = (error: unknown) =>
+  error instanceof PrivateAddressError ||
+  (error instanceof Error && (error.cause as { code?: unknown } | undefined)?.code === "ENOTFOUND");
 const isHtml = (page: PublicPage) =>
   /^(text\/html|application\/xhtml)/i.test(page.contentType ?? "");
 
 interface Robots {
   allows(url: string): boolean;
   hidesFromGoogle(url: string): boolean;
-  delaySeconds: number;
+  /** The site asks crawlers to pause between pages. */
+  asksForPauses: boolean;
 }
 
-/** Reads the public pages of one website, politely and within limits. */
+interface Link {
+  kind: BrokenLink["kind"];
+  url: string;
+  linkedFrom: Set<string>;
+}
+
+interface Job {
+  link: Link;
+  run: (link: Link) => Promise<void>;
+}
+
+/**
+ * Reads the public pages of one website within a time budget.
+ *
+ * This is one short visit that a person asked for, so it does not wait out a Crawl-delay,
+ * which would take minutes. It makes fewer requests to those sites instead. Repeated,
+ * unattended visits must respect the delay.
+ */
 export async function crawlSite(
   address: string,
-  { maxPages = 30, maxMs = 300_000, fetchPage = fetchPublicUrl }: CrawlOptions = {},
+  {
+    maxPages = 30,
+    maxChecks = 60,
+    budgetMs = 2_200,
+    fetchPage = fetchPublicUrl,
+  }: CrawlOptions = {},
 ): Promise<SiteCrawl> {
-  const deadline = Date.now() + maxMs;
+  const started = Date.now();
   const typed = parseAddress(address);
   const { url: siteUrl, home, robots } = await openHomepage(typed, fetchPage);
   const hiddenFromGoogle = robots.hidesFromGoogle(siteUrl);
@@ -102,86 +153,175 @@ export async function crawlSite(
     };
   }
 
+  const signal = AbortSignal.timeout(Math.max(budgetMs - (Date.now() - started), budgetMs / 2));
+  const leadsToHttps = redirectsToHttps(siteUrl, fetchPage, signal);
   const homepage = readPage(home);
   const pages = new Map([[pageKey(siteUrl), homepage]]);
-  const failed = new Map<string, { url: string; status: number }>();
-  const seen = new Set(pages.keys());
-  const queue: string[] = [];
-  const enqueue = (links: PageLink[]) => {
-    for (const link of links) {
-      const url = withoutTracking(link.url);
-      if (siteOf(url) !== siteOf(siteUrl) || seen.has(pageKey(url))) continue;
-      const { pathname } = new URL(url);
-      if (!link.follow || FILE.test(pathname) || UTILITY.test(pathname) || ACTION.test(url)) {
-        continue;
+  const broken: { link: Link; status: number | null }[] = [];
+  const links = new Map<string, Link>();
+  const toRead: Link[] = [];
+  const ownChecks: Link[] = [];
+  const outsideChecks: Link[] = [];
+  const checksPerSite = new Map<string, number>();
+  const isOwn = (url: string) => siteOf(url) === siteOf(siteUrl);
+
+  const addLink = (kind: Link["kind"], address: string, from: string | null) => {
+    const url = withoutTracking(address);
+    const key = kind === "page" ? pageKey(url) : `${kind} ${url}`;
+    const known = links.get(key);
+    if (known) {
+      if (from) known.linkedFrom.add(from);
+      return;
+    }
+    const link: Link = { kind, url, linkedFrom: new Set(from ? [from] : []) };
+    links.set(key, link);
+    if (kind === "page" && pages.has(key)) return;
+    if (isOwn(url) && !robots.allows(url)) {
+      if (kind === "page") limits.add("robots");
+    } else if (kind === "page") {
+      toRead.push(link);
+    } else {
+      const site = siteOf(url);
+      const checks = checksPerSite.get(site) ?? 0;
+      if (kind === "other-site" && checks >= MAX_CHECKS_PER_OTHER_SITE) {
+        limits.add("links-unchecked");
+        return;
       }
-      seen.add(pageKey(url));
-      if (robots.allows(url)) queue.push(url);
-      else limits.add("robots");
+      checksPerSite.set(site, checks + 1);
+      (isOwn(url) ? ownChecks : outsideChecks).push(link);
+    }
+  };
+  const addLinksOf = (page: SitePage) => {
+    for (const { url, follow } of page.links) {
+      if (ACTION.test(url)) continue;
+      const { pathname } = new URL(url);
+      if (!isOwn(url)) {
+        if (!NOT_CHECKABLE.test(url)) addLink("other-site", url, page.url);
+      } else if (follow && !FILE.test(pathname) && !UTILITY.test(pathname))
+        addLink("page", url, page.url);
+    }
+    for (const url of page.images) addLink("image", url, page.url);
+  };
+
+  let refusedUs = false;
+  const noteRefusal = (status: number, url: string) => {
+    if (!isOwn(url)) return; // Other sites often turn away anything that is not a browser.
+    limits.add("refused");
+    if (status === 429) refusedUs = true; // We were asked to slow down, so stop.
+  };
+
+  const read = async (link: Link) => {
+    const { url } = link;
+    let page = await fetchPage(url, { signal });
+    if (isGone(page.status) || page.status >= 500) page = await fetchPage(url, { signal });
+    if (isGone(page.status) || page.status >= 500) {
+      broken.push({ link, status: page.status });
+    } else if (page.status >= 400) {
+      noteRefusal(page.status, url);
+    } else if (page.status === 200 && isHtml(page) && isOwn(page.url)) {
+      const key = pageKey(page.url);
+      if (pages.has(key) || !robots.allows(page.url)) return;
+      const content = readPage(page);
+      pages.set(key, content);
+      addLinksOf(content);
     }
   };
 
-  const visit = async (url: string) => {
-    let page: PublicPage;
+  /** Returns null if the website does not exist. */
+  const statusOf = async (url: string, method: "GET" | "HEAD") => {
     try {
-      page = await fetchPage(url);
-      if (page.status >= 500) page = await fetchPage(url); // It may have been a blip.
+      const { status } = await fetchPage(url, { signal, method });
+      if (status === 429) noteRefusal(status, url);
+      return status;
     } catch (error) {
-      if (!(error instanceof BlockedUrlError)) limits.add("unreachable");
-      return;
+      if (leadsNowhere(error)) return null;
+      throw error;
     }
-    if (page.status === 404 || page.status === 410 || page.status >= 500) {
-      failed.set(pageKey(url), { url, status: page.status });
-    } else if (page.status >= 400) {
-      limits.add("refused");
-      if (page.status === 429) queue.length = 0; // We were asked to slow down, so stop.
-    } else if (page.status === 200 && isHtml(page) && siteOf(page.url) === siteOf(siteUrl)) {
-      const key = pageKey(page.url);
-      if (pages.has(key) || !robots.allows(page.url)) return;
-      seen.add(key);
-      const content = readPage(page);
-      pages.set(key, content);
-      enqueue(content.links);
-    }
+  };
+  const check = async (link: Link) => {
+    const first = await statusOf(link.url, "HEAD");
+    if (first !== null && !isGone(first)) return;
+    // Some servers answer HEAD wrongly, so ask again the way a browser would.
+    const status = await statusOf(link.url, "GET");
+    if (status === null || isGone(status)) broken.push({ link, status });
   };
 
   // If someone gave us a particular page, read it right after the homepage.
-  const typedPage = new URL(typed.pathname + typed.search, siteUrl).href;
-  enqueue([{ url: typedPage, follow: true }, ...homepage.links]);
-  const batchSize = robots.delaySeconds > 0 ? 1 : CONCURRENCY;
-  let visited = 1;
-  while (queue.length > 0) {
-    if (visited >= maxPages) {
-      limits.add("page-limit");
-      break;
+  addLink("page", new URL(typed.pathname + typed.search, siteUrl).href, null);
+  addLinksOf(homepage);
+
+  let reads = 1;
+  let checks = 0;
+  let overflowed = false;
+  const nextOwnJob = (): Job | null => {
+    if (refusedUs) return null;
+    const page = reads < maxPages ? toRead.shift() : undefined;
+    if (page) {
+      reads += 1;
+      return { link: page, run: read };
     }
-    if (Date.now() + robots.delaySeconds * 1000 >= deadline) {
-      limits.add(robots.delaySeconds > 0 ? "crawl-delay" : "time-limit");
-      break;
+    if (checks >= maxChecks) return null;
+    // Pages over the limit can still be checked, unless the site wants us to go easy.
+    const link = ownChecks.shift() ?? (robots.asksForPauses ? undefined : toRead.shift());
+    if (!link) return null;
+    if (link.kind === "page") overflowed = true;
+    checks += 1;
+    return { link, run: check };
+  };
+  const nextOutsideJob = (): Job | null => {
+    const link = checks < maxChecks ? outsideChecks.shift() : undefined;
+    if (!link) return null;
+    checks += 1;
+    return { link, run: check };
+  };
+
+  // Other sites get their own lane, so being gentle with this one does not hold them up.
+  const lanes = [
+    {
+      next: nextOwnJob,
+      size: robots.asksForPauses ? GENTLE_CONCURRENCY : CONCURRENCY,
+      running: new Set<Promise<void>>(),
+    },
+    { next: nextOutsideJob, size: CONCURRENCY, running: new Set<Promise<void>>() },
+  ];
+  for (;;) {
+    for (const { next, size, running } of lanes) {
+      while (running.size < size && !signal.aborted) {
+        const job = next();
+        if (!job) break;
+        const done: Promise<void> = job
+          .run(job.link)
+          .catch((error: unknown) => {
+            if (signal.aborted) {
+              limits.add(job.link.kind === "page" ? "time-limit" : "links-unchecked");
+            } else if (job.link.kind === "page" && !(error instanceof BlockedUrlError)) {
+              limits.add("unreachable");
+            }
+          })
+          .finally(() => running.delete(done));
+        running.add(done);
+      }
     }
-    if (robots.delaySeconds > 0) await delay(robots.delaySeconds * 1000);
-    const batch = queue.splice(0, Math.min(batchSize, maxPages - visited));
-    visited += batch.length;
-    await Promise.all(batch.map(visit));
+    const running = lanes.flatMap((lane) => [...lane.running]);
+    if (running.length === 0) break;
+    await Promise.race(running);
   }
 
-  const read = [...pages.values()];
-  if (read.some((page) => page.needsBrowser)) limits.add("needs-browser");
-  const broken = [...failed].map(([key, failure]) => ({
-    ...failure,
-    linkedFrom: read
-      .filter(({ links }) =>
-        links.some(
-          ({ url }) => siteOf(url) === siteOf(siteUrl) && pageKey(withoutTracking(url)) === key,
-        ),
-      )
-      .map((page) => page.url),
-  }));
+  if (overflowed || toRead.length > 0) limits.add(reads >= maxPages ? "page-limit" : "time-limit");
+  if (ownChecks.length + outsideChecks.length > 0) limits.add("links-unchecked");
+
+  const readPages = [...pages.values()];
+  if (readPages.some((page) => page.needsBrowser)) limits.add("needs-browser");
   return {
     siteUrl,
-    pages: read,
-    broken,
-    redirectsToHttps: await redirectsToHttps(siteUrl, fetchPage),
+    pages: readPages,
+    broken: broken.map(({ link, status }) => ({
+      kind: link.kind,
+      url: link.url,
+      status,
+      linkedFrom: [...link.linkedFrom],
+    })),
+    redirectsToHttps: await leadsToHttps,
     hiddenFromGoogle,
     limits: [...limits],
   };
@@ -204,8 +344,10 @@ function parseAddress(address: string): URL {
 /** Tries https first, whatever was typed. `home` is null if robots.txt does not allow us in. */
 async function openHomepage(
   typed: URL,
-  fetchPage: (url: string) => Promise<PublicPage>,
+  fetchPublic: PublicFetch,
 ): Promise<{ url: string; home: PublicPage | null; robots: Robots }> {
+  const fetchPage = (url: string) =>
+    fetchPublic(url, { signal: AbortSignal.timeout(HOMEPAGE_TIMEOUT_MS) });
   let problem = "The website did not respond.";
   // https gets a second chance, so a blip does not make a secure site look insecure.
   for (const scheme of ["https:", "https:", "http:"]) {
@@ -259,21 +401,22 @@ async function readRobots(
   return {
     allows: (page) => allowed(page, "NiloBot"),
     hidesFromGoogle: (page) => !allowed(page, "Googlebot"),
-    delaySeconds: Math.min(rules.getCrawlDelay("NiloBot") ?? 0, MAX_CRAWL_DELAY_SECONDS),
+    asksForPauses: (rules.getCrawlDelay("NiloBot") ?? 0) > 0,
   };
 }
 
 async function redirectsToHttps(
   siteUrl: string,
-  fetchPage: (url: string) => Promise<PublicPage>,
+  fetchPage: PublicFetch,
+  signal: AbortSignal,
 ): Promise<boolean> {
   const plain = new URL(siteUrl);
   if (plain.protocol === "http:") return false;
   plain.protocol = "http:";
   try {
-    const page = await fetchPage(plain.href);
+    const page = await fetchPage(plain.href, { signal });
     return page.status >= 400 || page.url.startsWith("https:");
   } catch {
-    return true; // There is no plain http version to worry about.
+    return true; // There is no plain http version, or we could not tell.
   }
 }
