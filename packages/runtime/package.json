@@ -13,6 +13,10 @@
     "build": "tsc -b"
   },
   "dependencies": {
+    "@dbos-inc/dbos-sdk": "^5.9.0",
     "@nilobot/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@nilobot/db": "workspace:*"
   }
 }

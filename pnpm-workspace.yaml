@@ -1,3 +1,7 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# Its install script is only an optimization, so it does not need to run.
+ignoredBuiltDependencies:
+  - esbuild

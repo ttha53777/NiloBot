@@ -1,6 +1,6 @@
 # ADR-0003: Durable background execution
 
-- **Status:** Proposed
+- **Status:** Accepted. The first implementation is [ADR-0005](0005-dbos-for-durable-execution.md).
 - **Date:** 2026-12-27
 
 ## Context

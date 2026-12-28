@@ -10,13 +10,15 @@
     }
   },
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "start": "node --env-file-if-exists=../../.env dist/index.js"
   },
   "dependencies": {
     "@nilobot/agent": "workspace:*",
     "@nilobot/audit": "workspace:*",
     "@nilobot/capabilities": "workspace:*",
     "@nilobot/core": "workspace:*",
+    "@nilobot/db": "workspace:*",
     "@nilobot/inference": "workspace:*",
     "@nilobot/memory": "workspace:*",
     "@nilobot/policy": "workspace:*",

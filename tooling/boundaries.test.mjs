@@ -39,8 +39,8 @@ describe("workspace boundaries", () => {
 
   // Without the reference, tsc would silently use stale build output of the dependency.
   it.each(workspaces)("$name has a tsconfig reference per workspace dependency", ({ dir }) => {
-    const { dependencies = {} } = readJson(join(dir, "package.json"));
-    const expected = Object.keys(dependencies)
+    const { dependencies, devDependencies } = readJson(join(dir, "package.json"));
+    const expected = Object.keys({ ...dependencies, ...devDependencies })
       .filter((dependency) => dependency.startsWith("@nilobot/"))
       .map((dependency) => join(root, "packages", dependency.slice("@nilobot/".length)));
     const { references = [] } = readJson(join(dir, "tsconfig.json"));

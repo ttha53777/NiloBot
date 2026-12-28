@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Draft v0.1**. This describes the target system. Nothing here is built yet.
+Status: **Draft v0.1**. This describes the target system. Little of it is built yet.
 Decisions with lasting impact are recorded in [`docs/adr/`](adr/).
 
 Each section ends with **Owner-facing surface**: what, if anything, this part of the
@@ -212,6 +212,7 @@ your Services page to improve search ranking. Undo").
 | `apps/worker` | 3, 4 | Agent loop and background execution |
 | `apps/node-agent` | 7 | Local hardware detection and model install |
 | `packages/core` | all | Shared domain types and IDs |
+| `packages/db` | all | Database schema, migrations and connection |
 | `packages/memory` | 2 | Business context stores and context assembler |
 | `packages/agent` | 3 | Loop stages and playbook engine |
 | `packages/runtime` | 4 | Workflow, schedule and event abstractions |
@@ -222,7 +223,6 @@ your Services page to improve search ranking. Undo").
 
 ## Open questions
 
-- Durable-execution engine: stay on a Postgres queue, or adopt Temporal or similar? (ADR-0003)
 - Managed OAuth provider vs. building our own connector auth.
 - Sandboxing technology for generated code and browser automation.
 - Pricing model and how it relates to customer-visible budgets.
