@@ -1,0 +1,16 @@
+# Local development infrastructure. Postgres + pgvector covers memory, queue and audit
+# early on (ADR-0003).
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: nilobot
+      POSTGRES_PASSWORD: nilobot
+      POSTGRES_DB: nilobot
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
