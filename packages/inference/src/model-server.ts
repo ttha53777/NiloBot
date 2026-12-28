@@ -1,26 +1,26 @@
 // The address Hermes uses as its model (ADR-0012). It looks like any OpenAI-compatible API, but
 // we pick the model, charge the company and keep the key to the real one.
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { randomUUID } from "node:crypto";
+import type { ServerResponse } from "node:http";
 import type { CompanyId } from "@nilobot/core";
+import {
+  readJson,
+  sendError,
+  sendJson,
+  startPrivateServer,
+  type PrivateServer,
+  type ServerClient,
+} from "@nilobot/core/private-server";
 import type { Budget } from "@nilobot/policy";
 import type { ModelRoute } from "./adapter.js";
 import { estimateTokens, eventsIn, httpError, type Chunk } from "./chat-completions.js";
 import { priceOf } from "./gateway.js";
 
-/** Who may use the server, and who pays for it. */
-export interface ModelClient {
-  companyId: CompanyId;
-  key: string;
-}
-
-export interface ModelServer {
+export interface ModelServer extends PrivateServer {
   /** Whether this company was refused since then because it reached its spending cap. */
   overCapSince(companyId: CompanyId, since: number): boolean;
-  stop(): Promise<void>;
 }
 
-const MAX_BODY_BYTES = 20_000_000;
 const MAX_OUTPUT_TOKENS = 16_000;
 const TIMEOUT_MS = 5 * 60_000;
 /** Pictures are sent as very long text but cost about this much. */
@@ -49,39 +49,31 @@ export async function startModelServer({
   route,
   clients,
   port,
-  host = "127.0.0.1",
 }: {
   budget: Budget;
   route: ModelRoute;
-  clients: ModelClient[];
+  /** The company also pays. */
+  clients: ServerClient[];
   port: number;
-  host?: string;
 }): Promise<ModelServer> {
-  if (clients.some(({ key }) => key.length < 32)) throw new Error("The model key is too short");
   const refused = new Map<CompanyId, number>();
 
-  const server = createServer((request, response) => {
-    handle(request, response).catch((error: unknown) => {
-      console.error("Model request failed:", error);
-      if (response.headersSent) response.destroy();
-      else sendError(response, 502, "The model did not answer");
-    });
+  const server = await startPrivateServer({
+    clients,
+    port,
+    async handle({ companyId }, request, response) {
+      if (request.method === "GET" && request.url === "/v1/models") {
+        const model = { id: "nilobot", object: "model", context_length: route.contextTokens };
+        return sendJson(response, 200, { object: "list", data: [model] });
+      }
+      if (request.method !== "POST" || request.url !== "/v1/chat/completions") {
+        return sendError(response, 404, "Not found");
+      }
+      const asked = await readJson(request);
+      if (!Array.isArray(asked?.["messages"])) return sendError(response, 400, "Invalid request");
+      await complete(companyId, asked, response);
+    },
   });
-
-  async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const client = findClient(clients, request.headers.authorization);
-    if (!client) return sendError(response, 401, "Unknown key");
-    if (request.method === "GET" && request.url === "/v1/models") {
-      const model = { id: "nilobot", object: "model", context_length: route.contextTokens };
-      return sendJson(response, 200, { object: "list", data: [model] });
-    }
-    if (request.method !== "POST" || request.url !== "/v1/chat/completions") {
-      return sendError(response, 404, "Not found");
-    }
-    const asked = await readJson(request);
-    if (!Array.isArray(asked?.["messages"])) return sendError(response, 400, "Invalid request");
-    await complete(client.companyId, asked, response);
-  }
 
   async function complete(companyId: CompanyId, asked: Body, response: ServerResponse) {
     const body = toUpstream(asked, route);
@@ -144,17 +136,9 @@ export async function startModelServer({
     );
   }
 
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(port, host, resolve);
-  });
   return {
+    ...server,
     overCapSince: (companyId, since) => (refused.get(companyId) ?? 0) >= since,
-    stop: () =>
-      new Promise((resolve) => {
-        server.close(() => resolve());
-        server.closeAllConnections();
-      }),
   };
 }
 
@@ -219,36 +203,4 @@ async function passOnJson(upstream: Response, response: ServerResponse): Promise
   const reply = (await upstream.json()) as Chunk;
   sendJson(response, 200, reply);
   return reply.usage;
-}
-
-function findClient(clients: ModelClient[], header = ""): ModelClient | undefined {
-  const digest = (text: string) => createHash("sha256").update(text).digest();
-  const given = digest(header);
-  return clients.find(({ key }) => timingSafeEqual(given, digest(`Bearer ${key}`)));
-}
-
-/** Null for anything that is not a JSON object of a reasonable size. */
-async function readJson(request: IncomingMessage): Promise<Body | null> {
-  const parts: Buffer[] = [];
-  let size = 0;
-  for await (const part of request as AsyncIterable<Buffer>) {
-    size += part.length;
-    if (size > MAX_BODY_BYTES) return null;
-    parts.push(part);
-  }
-  try {
-    const body: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
-    return typeof body === "object" ? (body as Body | null) : null;
-  } catch {
-    return null;
-  }
-}
-
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  response.writeHead(status, { "content-type": "application/json" });
-  response.end(JSON.stringify(body));
-}
-
-function sendError(response: ServerResponse, status: number, message: string, code?: string) {
-  sendJson(response, status, { error: { message, code: code ?? status } });
 }

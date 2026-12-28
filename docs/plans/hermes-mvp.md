@@ -62,19 +62,19 @@ company it is. A company never comes from the model.
 
 ### 3. Ideas and approvals
 
-- [ ] **Tool server** (MCP over HTTP), in `apps/worker/src/hermes/`, checked by the company's token. First
-      tools: `company_facts`, `remember` and `suggest_idea`.
-- [ ] **`ideas` table:** company, what was noticed, evidence, why it matters, the exact proposed action,
+- [x] **Tool server** (MCP over HTTP), in `packages/agent/src/hermes/tool-server.ts`, checked by the company's token.
+      First tools: `company_facts`, `remember`, `past_ideas` and `suggest_idea`.
+- [x] **`ideas` table:** company, what was noticed, evidence, why it matters, the exact proposed action,
       status, and a key that stops the same idea coming back.
-- [ ] **Daily review:** a schedule in `packages/runtime` posts a message. Hermes looks around and calls
+- [ ] Later: **Daily review:** a schedule in `packages/runtime` posts a message. Hermes looks around and calls
       `suggest_idea` or stays silent. NiloBot shows at most one idea a day.
-- [ ] **Playbooks:** adapt Hermes's `email-inbox-triage` and `competitor-news-monitor` skills to our tools.
+- [ ] Later: **Playbooks:** adapt Hermes's `email-inbox-triage` and `competitor-news-monitor` skills to our tools.
       Keep their MIT notice.
-- [ ] **`pnpm ideas`:** shows the idea and takes yes, no or a change.
+- [x] **`pnpm ideas`:** shows the idea and takes yes or no.
   - Yes: NiloBot itself carries out the saved action, exactly as shown. No model is involved.
   - No: saved, so it does not come back.
-  - Change: goes back to Hermes, which returns a new version.
-- [ ] **Policy gate and action log:** only an approved idea can start an outside action. Each is logged
+  - Later, a change: goes back to Hermes, which returns a new version.
+- [x] **Policy gate and action log** ([ADR-0013](../adr/0013-ideas-and-the-first-gate.md)): only an approved idea can start an outside action. Each is logged
       before and after, and runs once.
 
 No Hermes run waits for the owner. An answer can take days, and a waiting run would not survive a restart.

@@ -3,7 +3,7 @@
 export const allowedDependencies = {
   core: [],
   db: ["core"],
-  audit: ["core"],
+  audit: ["core", "db"],
   policy: ["core", "db", "audit"],
   runtime: ["core", "db"],
   capabilities: ["core", "db", "audit", "policy"],

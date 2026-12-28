@@ -134,6 +134,9 @@ importers:
       '@nilobot/core':
         specifier: workspace:*
         version: link:../core
+      '@nilobot/db':
+        specifier: workspace:*
+        version: link:../db
 
   packages/capabilities:
     dependencies:

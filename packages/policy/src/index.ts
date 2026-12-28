@@ -1,3 +1,4 @@
-// @nilobot/policy: what the AI may do. Only the spending cap exists so far; the policy gate,
-// autonomy levels and approvals come later. See docs/architecture.md (§5).
+// @nilobot/policy: what the AI may do: the spending cap, and the gate for approved actions.
+// Autonomy levels come later. See docs/architecture.md (§5).
 export * from "./budget.js";
+export * from "./gate.js";

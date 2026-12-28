@@ -1,4 +1,4 @@
-import type { CompanyId, Message, ModelUsage } from "@nilobot/core";
+import type { CompanyId, IdeaAction, Message, ModelUsage } from "@nilobot/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -240,5 +240,59 @@ export const companyFacts = pgTable(
   (t) => [
     unique("company_facts_company_fact").on(t.companyId, t.fact),
     check("company_facts_source", sql`${t.source} in ('owner', 'research')`),
+  ],
+);
+
+/** What NiloBot suggested, and what the owner said. The text never changes after it was saved. */
+export const ideas = pgTable(
+  "ideas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    /** Stops the same idea from coming back. */
+    topic: text("topic").notNull(),
+    noticed: text("noticed").notNull(),
+    evidence: text("evidence").notNull(),
+    why: text("why").notNull(),
+    /** Exactly what happens on a yes. */
+    action: jsonb("action").$type<IdeaAction>().notNull(),
+    /** `doing` that lasts means we crashed halfway, so nobody knows whether it happened. */
+    status: text("status", { enum: ["proposed", "declined", "doing", "done", "failed"] })
+      .notNull()
+      .default("proposed"),
+    createdAt: createdAt(),
+    answeredAt: timestamp("answered_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("ideas_company_topic").on(t.companyId, t.topic),
+    index("ideas_company_status").on(t.companyId, t.status, t.createdAt),
+    check("ideas_status", sql`${t.status} in ('proposed', 'declined', 'doing', 'done', 'failed')`),
+  ],
+);
+
+/** What NiloBot did. Only add to it, through @nilobot/audit. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    event: text("event", {
+      enum: [
+        "idea.declined",
+        "action.started",
+        "action.finished",
+        "action.failed",
+        "research.asked",
+      ],
+    }).notNull(),
+    /** What it is about, such as the ID of an idea. */
+    subject: text("subject").notNull(),
+    detail: jsonb("detail").$type<Record<string, unknown>>().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Also what makes an approved action run at most once.
+    unique("audit_log_company_event_subject").on(t.companyId, t.event, t.subject),
+    index("audit_log_company_created").on(t.companyId, t.createdAt),
   ],
 );

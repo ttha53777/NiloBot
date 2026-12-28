@@ -14,4 +14,5 @@ export function parseCompanyId(value: string): CompanyId {
   return id as CompanyId;
 }
 
+export * from "./ideas.js";
 export * from "./messages.js";

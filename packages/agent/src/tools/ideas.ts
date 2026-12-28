@@ -1,0 +1,76 @@
+import { z } from "zod";
+import type { Ideas } from "../ideas.js";
+import { defineTool, ToolError } from "./tool.js";
+
+// The owner decides from what the screen shows, so nothing may hide in it: no control characters,
+// and none that are invisible or change the direction of text.
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\u2028\u2029]/gu;
+const line = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((text) => text.replace(/\s+/g, " ").replace(HIDDEN, "").trim())
+    .pipe(z.string().min(1));
+const paragraphs = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .transform((text) =>
+      text
+        .replace(/\r\n?/g, "\n")
+        .split("\n")
+        .map((part) => part.replace(/\t/g, " ").replace(HIDDEN, "").trimEnd())
+        .join("\n")
+        .trim(),
+    )
+    .pipe(z.string().min(1));
+
+export const ideaTools = (ideas: Ideas) => [
+  defineTool({
+    name: "past_ideas",
+    description:
+      "List the ideas the owner already got and what they answered. Look here before you suggest something.",
+    input: z.object({}),
+    effect: "read",
+    activity: "Checking my notes",
+    run: (_, { companyId }) => ideas.past(companyId),
+  }),
+  defineTool({
+    name: "suggest_idea",
+    description:
+      "Suggest one thing worth doing for the business. The owner sees it with a yes and a no. On a yes NiloBot does it exactly as written here, so write the final version, without blanks to fill in. Only for things that clearly matter: money, customers, or something about to go wrong.",
+    input: z.object({
+      topic: z
+        .string()
+        .regex(/^[a-z0-9-]{3,80}$/)
+        .describe('What it is about, such as "greenleaf-invoice-1042". One idea per topic, ever'),
+      noticed: line(300).describe("What you noticed, in one plain sentence"),
+      evidence: line(500).describe("Where you saw it, with the numbers, names and dates"),
+      why: line(300).describe("Why it matters for the business, in one plain sentence"),
+      action: z.discriminatedUnion("kind", [
+        z.object({
+          kind: z.literal("email_draft").describe("Put a draft in the owner's mailbox"),
+          to: z.email().max(200),
+          subject: line(200),
+          body: paragraphs(5_000),
+        }),
+        z.object({
+          kind: z.literal("advice").describe("Something only the owner can do"),
+          text: paragraphs(1_000),
+        }),
+      ]),
+    }),
+    effect: "internal",
+    activity: "Writing down an idea",
+    run: async (idea, { companyId }) => {
+      switch (await ideas.suggest(companyId, idea)) {
+        case "saved":
+          return "Saved. The owner will see it. Nothing has been done yet.";
+        case "known":
+          throw new ToolError("This topic was suggested before. Do not suggest it again.");
+        case "too-many":
+          throw new ToolError("The owner has enough ideas waiting. Suggest nothing for now.");
+      }
+    },
+  }),
+];

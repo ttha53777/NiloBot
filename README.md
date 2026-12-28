@@ -87,6 +87,7 @@ Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set the t
 docker compose up -d hermes
 pnpm worker                   # in one terminal
 pnpm chat "Olive & Ember"     # in another; other companies use our own agent
+pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
 ```
 
 `pnpm worker` applies database migrations and runs the background worker. Run only one at a

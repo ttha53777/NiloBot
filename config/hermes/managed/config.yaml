@@ -14,6 +14,18 @@ model:
 platform_toolsets:
   api_server: [hermes-api-server]
 
+# What NiloBot offers: facts about the company, and ideas for its owner.
+mcp_servers:
+  nilobot:
+    url: http://host.docker.internal:8651/mcp
+    headers:
+      Authorization: Bearer ${NILOBOT_MODEL_KEY}
+
+# Hermes hides tools like ours behind a search by default, and then calls them blindly.
+tools:
+  tool_search:
+    enabled: "off"
+
 terminal:
   backend: local # "Local" is inside the container.
   cwd: /opt/data/workspace
