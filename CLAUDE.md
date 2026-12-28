@@ -22,7 +22,8 @@ Current phase: **1 (a working agent)**, see `docs/roadmap.md`. Working so far: `
 spending cap in `policy`, reading public websites and connecting apps read-only, Google's through Composio (ADR-0010) and others through their vendors' MCP servers (ADR-0011), in `capabilities`, the model gateway in
 `inference`, saved facts in `memory`, and in `agent` the agent loop (ADR-0007) and the rule-based
 website check. Other packages are placeholders. We are moving the agent to Hermes, one container per
-company (ADR-0012, `docs/plans/hermes-mvp.md`). It runs on made-up data and is not connected yet.
+company (ADR-0012, `docs/plans/hermes-mvp.md`). Only the company in `HERMES_COMPANY`
+uses it, with made-up data. The rest use our own loop.
 
 ## Rules
 

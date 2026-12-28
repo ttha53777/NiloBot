@@ -1,14 +1,18 @@
 # Settings Hermes cannot change itself: this file is mounted read-only and wins over its own
 # config. Everything not listed here is Hermes's default. See ADR-0012.
 model:
-  provider: openrouter
-  base_url: https://openrouter.ai/api/v1
-  # Free, and its host may keep prompts. Made-up data only.
-  default: z-ai/glm-5.3:free
+  # NiloBot picks the real model, counts the cost and stops at the spending cap. The worker has to
+  # be running.
+  provider: custom
+  base_url: http://host.docker.internal:8650/v1
+  key_env: NILOBOT_MODEL_KEY
+  default: nilobot
+  context_length: 64000 # The least Hermes accepts. It shortens long conversations to fit.
 
-# All of Hermes's own tools, for work that arrives through its API.
+# Hermes's own tools, for work that arrives through its API. This set leaves out asking the owner
+# something halfway: it has to put the question in its reply.
 platform_toolsets:
-  api_server: [hermes-cli]
+  api_server: [hermes-api-server]
 
 terminal:
   backend: local # "Local" is inside the container.

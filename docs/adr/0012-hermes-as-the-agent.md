@@ -25,9 +25,10 @@ the roadmap. It is made for one user per installation, which fits if every compa
    internet access and a second one does the browsing.
 7. **One fixed version.** Hermes changes daily, so we upgrade on purpose.
 
-For step 1 of [the plan](../plans/hermes-mvp.md), Hermes calls OpenRouter with our key and outside our spending
-cap. The model is locked to a free one in its settings, but a program in the container could still use
-the key. Step 2 takes the key away.
+8. **Hermes thinks through us.** Its model is an address on our worker, which picks the real model, counts
+   the cost and stops at the spending cap. The container has a key to that address and to nothing else.
+9. **A conversation belongs to one engine.** The company named in `HERMES_COMPANY` uses Hermes. Every
+   other company keeps our own loop.
 
 ## Owner-facing impact
 
@@ -37,5 +38,7 @@ None. The owner talks to NiloBot and never sees Hermes.
 
 - We gain a lot of ability for little code, and depend on Python code we do not own.
 - Every company needs its own container, which costs memory and work to run.
-- A run that is cut off does not continue by itself, unlike our own loop.
+- A run that is cut off does not continue by itself, unlike our own loop. The owner is told, because
+  part of the work may already be done.
+- Hermes keeps its own copy of each conversation. Forgetting one means deleting it there too.
 - To go back, our loop is still there: conversations, facts and app connections stay in our database.

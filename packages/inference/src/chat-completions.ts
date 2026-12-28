@@ -10,7 +10,7 @@ interface ApiError {
   message?: string;
 }
 
-interface Chunk {
+export interface Chunk {
   error?: ApiError | string;
   choices?: {
     finish_reason?: string | null;
@@ -185,9 +185,14 @@ async function* readEvents(response: Response): AsyncGenerator<Chunk> {
     const { message } = describe(await response.json().catch(() => null));
     throw new ModelError(message, { retryable: true, maybeCharged: true });
   }
+  yield* eventsIn((response.body ?? []) as AsyncIterable<Uint8Array>);
+}
+
+/** Reads the events from the raw bytes of a streamed reply. */
+export async function* eventsIn(body: AsyncIterable<Uint8Array>): AsyncGenerator<Chunk> {
   const decoder = new TextDecoder();
   let buffer = "";
-  for await (const bytes of (response.body ?? []) as AsyncIterable<Uint8Array>) {
+  for await (const bytes of body) {
     buffer += decoder.decode(bytes, { stream: true });
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() ?? "";
@@ -220,7 +225,7 @@ function addReasoning(parts: ReasoningPart[], next: ReasoningPart): void {
 
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
-function httpError(status: number, message: string): ModelError {
+export function httpError(status: number, message: string): ModelError {
   const busy = status === 429 || status === 503;
   const refused = status < 500 && status !== 408;
   return new ModelError(`${status}: ${message}`, {

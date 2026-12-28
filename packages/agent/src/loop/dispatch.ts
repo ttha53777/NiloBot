@@ -14,11 +14,14 @@ export async function startDispatcher({
   databaseUrl,
   runtime,
   agentRun,
+  hermes,
 }: {
   db: Db;
   databaseUrl: string;
   runtime: Runtime;
   agentRun: Workflow<AgentRunInput, unknown>;
+  /** The company that has a Hermes. Everyone else gets our own agent (ADR-0012). */
+  hermes?: { companyId: CompanyId; run: Workflow<AgentRunInput, unknown> } | undefined;
 }): Promise<{ stop(): Promise<void> }> {
   const dispatch = async () => {
     const { rows } = await db.execute<{ id: string; thread_id: string; company_id: CompanyId }>(sql`
@@ -30,7 +33,8 @@ export async function startDispatcher({
       order by m.thread_id, m.arrival`);
     for (const { id, thread_id: threadId, company_id: companyId } of rows) {
       // The oldest message names the run, so asking twice still starts only one.
-      await runtime.start(agentRun, { companyId, key: id, input: { threadId, messageId: id } });
+      const workflow = hermes?.companyId === companyId ? hermes.run : agentRun;
+      await runtime.start(workflow, { companyId, key: id, input: { threadId, messageId: id } });
     }
   };
 

@@ -19,6 +19,7 @@ services:
       - pgdata:/var/lib/postgresql/data
 
   # One company's Hermes (ADR-0012), with made-up data. Start it with: docker compose up -d hermes
+  # It thinks through the worker, so keep `pnpm worker` running.
   # The profile keeps it out of a plain `docker compose up`.
   hermes:
     image: nousresearch/hermes-agent:v1.1.2
@@ -30,7 +31,9 @@ services:
       API_SERVER_ENABLED: "true"
       API_SERVER_HOST: 0.0.0.0 # Inside the container. Only this computer can reach it, see ports.
       API_SERVER_KEY: ${HERMES_API_KEY:-}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      NILOBOT_MODEL_KEY: ${HERMES_MODEL_KEY:-}
+    extra_hosts:
+      - host.docker.internal:host-gateway # Docker Desktop has this name by itself.
     ports:
       - "127.0.0.1:8642:8642"
     volumes:

@@ -1,6 +1,6 @@
 # Plan: MVP on Hermes Agent
 
-Status: **In progress**, 2026-12-28. Step 1 is written but has never been run.
+Status: **In progress**, 2026-12-28. Steps 1 and 2 are written but have never been run.
 
 ## Goal
 
@@ -47,14 +47,14 @@ company it is. A company never comes from the model.
 
 ### 2. Put NiloBot in front
 
-- [ ] **Model address**, in `packages/inference`: accepts Hermes's chat requests, reserves money, sets our
+- [x] **Model address**, in `packages/inference`: accepts Hermes's chat requests, reserves money, sets our
       model and privacy settings whatever Hermes asked for, passes the answer through and records the
       cost. Hermes never gets the OpenRouter key.
-- [ ] **Hermes client**, in `apps/worker/src/hermes/`: starts a run through `POST /v1/runs` with our message
+- [x] **Hermes client**, in `packages/agent/src/hermes/`: starts a run through `POST /v1/runs` with our run
       ID as `Idempotency-Key`, follows its events and saves the reply.
-- [ ] Call it from the dispatcher when `AGENT=hermes`. `postMessage` stays the only way to give the agent
-      work, so `pnpm chat` does not change. One NiloBot conversation is one Hermes session.
-- [ ] If Hermes restarts during a run, the run reports `interrupted` or `unknown`. Release it with
+- [x] Call it from the dispatcher for the company in `HERMES_COMPANY` only. `postMessage` stays
+      the only way to give the agent work, so `pnpm chat` does not change. One NiloBot conversation is one Hermes session.
+- [x] If Hermes restarts during a run, the run reports `cancelled` or `unknown`. Release it with
       `resolve-unknown`, tell the owner it did not finish, and do not repeat it silently.
 
 **Done when** `pnpm chat` works through Hermes and stops at the spending cap.

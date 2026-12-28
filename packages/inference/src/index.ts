@@ -11,10 +11,12 @@ export {
 export { estimateTokens } from "./chat-completions.js";
 export {
   createInference,
+  priceOf,
   type Inference,
   type InferenceRequest,
   type InferenceResult,
   type ModelRoutes,
   type TaskClass,
 } from "./gateway.js";
-export { routesFromEnv } from "./routes.js";
+export { startModelServer, type ModelClient, type ModelServer } from "./model-server.js";
+export { hermesRoute, routesFromEnv } from "./routes.js";
