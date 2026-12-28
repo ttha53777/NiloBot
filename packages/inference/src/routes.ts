@@ -13,6 +13,7 @@ function openRouter(
     model,
     contextTokens,
     maxPrice,
+    privateDataAllowed: !hostMayKeepPrompts,
     extraBody: {
       ...extraBody,
       provider: {
@@ -42,26 +43,19 @@ export function routesFromEnv(env: NodeJS.ProcessEnv): ModelRoutes {
       model: localModel,
       contextTokens,
       maxPrice: { input: 0, output: 0 },
+      privateDataAllowed: true,
     };
     return { reasoning: local, fast: local };
   }
 
   const apiKey = env["OPENROUTER_API_KEY"];
   if (!apiKey) throw new Error("Set OPENROUTER_API_KEY or LOCAL_MODEL. See .env.example.");
-  // Free for now: 50 requests a day, or 1,000 once the account has bought 10 credits.
-  //
-  // FOR PUBLIC AND TEST DATA ONLY. The host may not train on prompts, but may keep them. Free
-  // hosts that keep nothing were always busy. Before private data, use a paid model and remove
-  // `hostMayKeepPrompts`. Claude caches a conversation only with this in `extraBody`:
-  // { cache_control: { type: "ephemeral" } }
-  const free = openRouter(
-    apiKey,
-    {
-      model: "recursive/flint-v1.1:free",
-      contextTokens: 200_000,
-      maxPrice: { input: 0, output: 0 },
-    },
-    { hostMayKeepPrompts: true },
-  );
-  return { reasoning: free, fast: free };
+  // Paid, on a host that keeps no prompts, so it may see connected apps (ADR-0010).
+  const claude = openRouter(apiKey, {
+    model: "anthropic/claude-haiku-5.5",
+    contextTokens: 90_000, // From 100,000 on, every token costs five times as much.
+    maxPrice: { input: 0.125, output: 0.5 }, // The highest rate, for writing to the cache.
+    extraBody: { cache_control: { type: "ephemeral" } }, // Claude caches only when asked to.
+  });
+  return { reasoning: claude, fast: claude };
 }

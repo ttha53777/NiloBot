@@ -20,6 +20,7 @@ puts [ADR-0002](0002-provider-independent-inference.md) into practice on top of
   every reply. Hosts may never train on prompts, and every route has a maximum price.
 - While there is only public and test data, we use a free model whose host may keep prompts. The
   default for every other hosted model is a host that keeps nothing.
+  Since connected apps arrived we use a paid model on such a host.
 - `packages/inference/src/routes.ts` is the only place that names models.
 - Each attempt reserves its maximum cost under its own key. If it may have been charged and we
   cannot tell, the reservation keeps counting.

@@ -1,14 +1,22 @@
 // @nilobot/agent: the agent loop, its tools and conversations (ADR-0007).
 // See docs/architecture.md (§3).
-export { postMessage, readHistory, startThread, type ThreadRef } from "./loop/conversation.js";
+export {
+  forgetConversationsThatUsed,
+  postMessage,
+  readHistory,
+  startThread,
+  type ThreadRef,
+} from "./loop/conversation.js";
 export { startDispatcher } from "./loop/dispatch.js";
 export { followThread, type LiveEvent } from "./loop/live.js";
 export { createAgentRun, type AgentOptions, type RunLimits } from "./loop/run.js";
+export { appToolNames, connectedAppTools } from "./tools/connected-apps.js";
 export { remember } from "./tools/remember.js";
 export {
   createToolbox,
   defineTool,
   ToolError,
+  type Situation,
   type Tool,
   type Toolbox,
   type ToolContext,

@@ -1,0 +1,3 @@
+ALTER TABLE "connections" DROP CONSTRAINT "connections_app";--> statement-breakpoint
+ALTER TABLE "connections" ADD COLUMN "consent" text;--> statement-breakpoint
+ALTER TABLE "connections" ADD CONSTRAINT "connections_app" CHECK ("connections"."app" in ('gmail', 'google_calendar', 'google_drive', 'google_docs', 'google_sheets', 'google_business_profile', 'google_ads', 'google_analytics', 'google_search_console', 'google_maps'));

@@ -18,6 +18,8 @@ export interface ModelRoute {
   contextTokens: number;
   /** The most we would pay, in US dollars per million tokens. Zero for local models. */
   maxPrice: { input: number; output: number };
+  /** True only if the host neither keeps prompts nor trains on them. */
+  privateDataAllowed?: boolean;
   /** Extra fields for this provider's requests. */
   extraBody?: Record<string, unknown>;
 }

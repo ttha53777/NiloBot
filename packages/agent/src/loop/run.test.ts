@@ -40,6 +40,7 @@ const adapter: ModelAdapter = async (request) => ({
   ...(await model(request)),
 });
 let lookup: () => Promise<unknown>;
+const hidden = vi.fn(() => Promise.resolve("secret"));
 
 const last = ({ messages }: ModelRequest) => messages.at(-1)!;
 const use = (name: string, input: unknown = {}, id = "a") => ({
@@ -97,6 +98,15 @@ beforeAll(async () => {
         activity: "Looking it up",
         run: () => lookup(),
       }),
+      defineTool({
+        name: "hidden",
+        description: "Never offered",
+        input: z.object({}),
+        effect: "read",
+        activity: "Hiding",
+        available: () => false,
+        run: hidden,
+      }),
     ]),
     limits: { maxTurns: 4 },
   });
@@ -143,6 +153,19 @@ it("uses tools until it can answer, and shows progress", async () => {
     { type: "text", text: "It is 42" },
     { type: "finished", runId: run!.id },
   ]);
+}, 30_000);
+
+it("refuses a tool it did not offer, even if the model names it", async () => {
+  let offered: string[] = [];
+  model = (request) => {
+    offered = request.tools.map(({ name }) => name);
+    return last(request).role === "user" ? { toolCalls: [use("hidden")] } : { text: "Done" };
+  };
+  await say("Try it");
+  await settled();
+  expect(offered).not.toContain("hidden");
+  expect(hidden).not.toHaveBeenCalled();
+  expect((await history())[2]).toHaveProperty("text", expect.stringContaining("not open"));
 }, 30_000);
 
 it("reads a message sent while it is working, without starting a second run", async () => {

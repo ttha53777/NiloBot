@@ -13,7 +13,9 @@
     "build": "tsc -b",
     "start": "node --env-file-if-exists=../../.env dist/index.js",
     "check-website": "node --env-file-if-exists=../../.env dist/check-website.js",
-    "chat": "node --env-file-if-exists=../../.env dist/chat.js"
+    "chat": "node --env-file-if-exists=../../.env dist/chat.js",
+    "connect-app": "node --env-file-if-exists=../../.env dist/connect.js",
+    "disconnect-app": "node --env-file-if-exists=../../.env dist/disconnect.js"
   },
   "dependencies": {
     "@nilobot/agent": "workspace:*",

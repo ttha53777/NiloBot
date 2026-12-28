@@ -47,7 +47,7 @@ An AI that behaves like a capable new hire, not like software you configure:
 - Audit the website, if there is one, and fix problems.
 - Plan and run marketing campaigns and content calendars.
 - Set up SMS bots, customer support agents and automated phone lines.
-- Build and maintain automations across Zapier, MCP servers and external APIs.
+- Build and maintain automations across the connected apps.
 - Monitor business performance and recommend specific next steps.
 
 ## The core loop

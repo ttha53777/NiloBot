@@ -7,8 +7,7 @@ and does the work, inside limits the owner sets.
 > It should feel like hiring a capable employee, not configuring enterprise software.
 
 **Status:** Phase 1 has started. You can talk to NiloBot from the command line. It uses tools,
-remembers what it learns and answers. So far it can only read a website. Next
-come the safety basics, then the apps a business runs on.
+remembers what it learns and answers. It can read a website and, for the founder's own accounts, connected apps such as Gmail, Calendly and Notion (`pnpm connect gmail "Company name"`). Next come the safety basics.
 
 ## How it works
 
@@ -50,7 +49,7 @@ packages/
   agent/         loop stages and playbook engine
   runtime/       durable workflows, schedules, events
   policy/        autonomy, budgets, approvals
-  capabilities/  connectors, MCP, Zapier, APIs
+  capabilities/  app connections, MCP client, APIs
   inference/     provider-independent model gateway
   audit/         audit log and event schema
 docs/            vision, principles, architecture, ADRs
