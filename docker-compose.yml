@@ -9,6 +9,12 @@ services:
       POSTGRES_DB: nilobot
     ports:
       - "5432:5432"
+    healthcheck:
+      # -h: the image's temporary init server only listens on a socket, so this waits for the real one.
+      test: ["CMD-SHELL", "pg_isready -h localhost -U nilobot -d nilobot"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
     volumes:
       - pgdata:/var/lib/postgresql/data
 

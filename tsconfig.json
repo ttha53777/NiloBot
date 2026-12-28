@@ -1,0 +1,41 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/core"
+    },
+    {
+      "path": "./packages/audit"
+    },
+    {
+      "path": "./packages/policy"
+    },
+    {
+      "path": "./packages/runtime"
+    },
+    {
+      "path": "./packages/capabilities"
+    },
+    {
+      "path": "./packages/inference"
+    },
+    {
+      "path": "./packages/memory"
+    },
+    {
+      "path": "./packages/agent"
+    },
+    {
+      "path": "./apps/api"
+    },
+    {
+      "path": "./apps/worker"
+    },
+    {
+      "path": "./apps/web"
+    },
+    {
+      "path": "./apps/node-agent"
+    }
+  ]
+}

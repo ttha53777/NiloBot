@@ -55,12 +55,18 @@ docs/            vision, principles, architecture, ADRs
 
 ## Development setup
 
-Requirements: Node.js 22+ (`.nvmrc`), pnpm (`corepack enable`), Docker.
+Requirements: Node.js 22.13+, 24 or 26+ (CI uses the version in `.nvmrc`), pnpm 10, Docker.
 
 ```sh
-corepack enable
+npm install -g pnpm@10
 pnpm install
 cp .env.example .env          # add a hosted model API key
-docker compose up -d          # Postgres + pgvector
-pnpm typecheck
+docker compose up -d --wait   # Postgres + pgvector
+pnpm check                    # formatting, types, lint and tests, as in CI
 ```
+
+`pnpm format` fixes formatting. Tests live next to the code as `src/**/*.test.ts`.
+
+To use one package from another, add `"@nilobot/<name>": "workspace:*"` to its
+`package.json` and a matching entry to `references` in its `tsconfig.json`. Which packages
+may depend on which is set in `tooling/boundaries.mjs`, and the tests enforce it.

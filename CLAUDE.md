@@ -31,5 +31,8 @@ Current phase: **0 (foundations)**. Packages are placeholders.
 ## Tooling
 
 - pnpm workspaces, TypeScript strict, Node 22+.
-- `pnpm typecheck`, `pnpm build`, `pnpm test`.
+- `pnpm check` runs everything CI runs except the Postgres check: formatting, types, lint, tests.
+  Individually: `pnpm typecheck`, `pnpm build`, `pnpm lint`, `pnpm test`; `pnpm format` fixes.
+- `tooling/boundaries.mjs` sets which packages may depend on which. Tests enforce it.
+  Don't widen it just to make an import work.
 - `docker compose up -d` starts Postgres + pgvector.
