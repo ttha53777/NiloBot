@@ -6,6 +6,10 @@ export default defineConfig({
     // Test against source, so tests never see stale build output.
     alias: [
       {
+        find: "@nilobot/db/testing",
+        replacement: resolve(import.meta.dirname, "packages/db/src/testing.ts"),
+      },
+      {
         find: /^@nilobot\/([^/]+)$/,
         replacement: resolve(import.meta.dirname, "packages/$1/src/index.ts"),
       },

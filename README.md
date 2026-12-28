@@ -6,7 +6,8 @@ and does the work, inside limits the owner sets.
 
 > It should feel like hiring a capable employee, not configuring enterprise software.
 
-**Status:** Phase 0, foundations. Docs and scaffolding only; nothing is implemented yet.
+**Status:** Phase 0, foundations. Background work, the database and the spending cap exist;
+there is no product feature yet.
 
 ## How it works
 
@@ -43,6 +44,7 @@ apps/
   node-agent/    local hardware detection and model install
 packages/
   core/          shared domain types
+  db/            database schema, migrations and connection
   memory/        business context and memory
   agent/         loop stages and playbook engine
   runtime/       durable workflows, schedules, events
@@ -64,6 +66,10 @@ cp .env.example .env          # add a hosted model API key
 docker compose up -d --wait   # Postgres + pgvector
 pnpm check                    # formatting, types, lint and tests, as in CI
 ```
+
+`pnpm worker` applies database migrations and runs the background worker. Run only one at a
+time ([ADR-0005](docs/adr/0005-dbos-for-durable-execution.md)). Tests need Postgres running and
+create their own temporary databases.
 
 `pnpm format` fixes formatting. Tests live next to the code as `src/**/*.test.ts`.
 

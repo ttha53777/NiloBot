@@ -6,7 +6,9 @@ Phases are ordered by time to first value. Each phase names the metric it must m
 ## Phase 0: Foundations (now)
 
 - Repository, docs, architecture and ADRs.
-- Workspace scaffolding with empty packages.
+- Workspace scaffolding, checks and CI.
+- Durable execution, a minimal database and a spending cap. They moved up from Phase 3 because
+  Phase 1 already crawls in the background and pays for model calls.
 
 ## Phase 1: "Website in, insights out"
 
@@ -18,6 +20,8 @@ Phases are ordered by time to first value. Each phase names the metric it must m
 
 ## Phase 2: Connected and proposing
 
+- First, before any real customer data: database-enforced company isolation, policy gate,
+  approvals and full audit log.
 - One-click connectors for the first few apps (for example Google Business, website CMS,
   email, CRM).
 - Goals in natural language; boundaries page with defaults.
@@ -26,8 +30,8 @@ Phases are ordered by time to first value. Each phase names the metric it must m
 
 ## Phase 3: Acting autonomously
 
-- Durable execution, schedules and monitoring.
-- Policy gate, budgets, trust ramp, kill switch.
+- Schedules and monitoring.
+- Trust ramp and kill switch.
 - First playbooks executed end to end (SEO fixes, content calendar, lead follow-up).
 - **Moves:** autonomous task completion rate.
 

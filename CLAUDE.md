@@ -12,7 +12,8 @@ design decisions:
 - `docs/architecture.md`: layers and the repository map
 - `docs/adr/`: decisions already made
 
-Current phase: **0 (foundations)**. Packages are placeholders.
+Current phase: **0 (foundations)**. `core`, `db`, `runtime`, the spending cap in `policy` and
+public page fetching in `capabilities` exist. Other packages are placeholders.
 
 ## Rules
 
@@ -23,16 +24,24 @@ Current phase: **0 (foundations)**. Packages are placeholders.
   a task class (`reasoning`, `fast`, `embedding`, ...), never a model name.
 - **Side effects:** every external action goes through the policy gate (`packages/policy`)
   and writes an audit record (`packages/audit`).
+  *Temporary exception until the gate exists:* reading public web pages through
+  `fetchPublicUrl`, and model calls that reserve money first with `createBudget`. Nothing else.
+  The gate and database-enforced company isolation must land before NiloBot stores a real
+  customer's private data, connects to their apps, or changes anything outside itself.
 - **Durability:** background work uses `packages/runtime` abstractions; side-effecting
   steps must be idempotent.
-- **Tenancy:** all business data is scoped per company. Credentials never enter model context.
+- **Untrusted URLs:** fetch them only with `fetchPublicUrl` (`packages/capabilities`).
+- **Tenancy:** all business data is scoped per company, and every business table has a
+  required `company_id`. Credentials never enter model context.
 - New lasting decisions get an ADR (`docs/adr/0000-template.md`).
 
 ## Tooling
 
 - pnpm workspaces, TypeScript strict, Node 22+.
-- `pnpm check` runs everything CI runs except the Postgres check: formatting, types, lint, tests.
+- `pnpm check` runs what CI runs: formatting, types, lint, tests. It needs Postgres running.
   Individually: `pnpm typecheck`, `pnpm build`, `pnpm lint`, `pnpm test`; `pnpm format` fixes.
 - `tooling/boundaries.mjs` sets which packages may depend on which. Tests enforce it.
   Don't widen it just to make an import work.
-- `docker compose up -d` starts Postgres + pgvector.
+- `docker compose up -d --wait` starts Postgres + pgvector.
+- After changing `packages/db/src/schema.ts`: `pnpm --filter @nilobot/db generate`. Never edit a
+  merged migration.
