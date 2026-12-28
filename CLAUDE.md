@@ -12,8 +12,9 @@ design decisions:
 - `docs/architecture.md`: layers and the repository map
 - `docs/adr/`: decisions already made
 
-Current phase: **0 (foundations)**. `core`, `db`, `runtime`, the spending cap in `policy` and
-public page fetching in `capabilities` exist. Other packages are placeholders.
+Current phase: **1 (website in, insights out)**. Working so far: `core`, `db`, `runtime`, the
+spending cap in `policy`, reading public websites in `capabilities`, and the rule-based website
+check in `agent`. Other packages are placeholders.
 
 ## Rules
 
@@ -25,7 +26,7 @@ public page fetching in `capabilities` exist. Other packages are placeholders.
 - **Side effects:** every external action goes through the policy gate (`packages/policy`)
   and writes an audit record (`packages/audit`).
   *Temporary exception until the gate exists:* reading public web pages through
-  `fetchPublicUrl`, and model calls that reserve money first with `createBudget`. Nothing else.
+  `fetchPublicUrl` or `crawlSite`, and model calls that reserve money first with `createBudget`. Nothing else.
   The gate and database-enforced company isolation must land before NiloBot stores a real
   customer's private data, connects to their apps, or changes anything outside itself.
 - **Durability:** background work uses `packages/runtime` abstractions; side-effecting

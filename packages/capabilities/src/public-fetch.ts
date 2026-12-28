@@ -16,6 +16,8 @@ export interface PublicPage {
   url: string;
   status: number;
   contentType: string | null;
+  /** The X-Robots-Tag header, which can hide a page from search engines. */
+  robotsTag: string | null;
   body: Uint8Array;
 }
 
@@ -114,6 +116,7 @@ export function createPublicFetch({
         url: url.href,
         status: response.status,
         contentType: response.headers.get("content-type"),
+        robotsTag: response.headers.get("x-robots-tag"),
         body: Buffer.concat(chunks),
       };
     }
