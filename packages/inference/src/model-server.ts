@@ -159,10 +159,10 @@ export async function startModelServer({
 }
 
 function toUpstream(asked: Body, route: ModelRoute) {
-  const kept = ALLOWED.filter((field) => asked[field] != null).map((field) => [
-    field,
-    asked[field],
-  ]);
+  const kept = ALLOWED.filter(
+    (field) =>
+      asked[field] != null && !(field.startsWith("reasoning") && turnsOffReasoning(asked[field])),
+  ).map((field) => [field, asked[field]]);
   // Only tools that the client runs itself. Some providers offer their own, for extra money.
   const tools = Array.isArray(asked["tools"])
     ? asked["tools"].filter((tool) => (tool as Body | null)?.["type"] === "function")
@@ -178,6 +178,13 @@ function toUpstream(asked: Body, route: ModelRoute) {
     stream,
     ...(stream && { stream_options: { include_usage: true } }),
   };
+}
+
+/** Some models refuse a request that turns their reasoning off, so leave the choice to them. */
+function turnsOffReasoning(value: unknown): boolean {
+  if (value === "none") return true;
+  const { enabled, effort } = value as { enabled?: unknown; effort?: unknown };
+  return enabled === false || effort === "none";
 }
 
 function sizeOf(body: unknown): number {

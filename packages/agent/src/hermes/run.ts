@@ -52,6 +52,7 @@ export function createHermesRun(options: HermesOptions) {
         const started = Date.now();
         let firstOutputMs = 0;
         const watching = new AbortController();
+        const show = showActivity(feed);
         feed.send({ type: "thinking" });
         // Only for showing progress, so losing the connection does not matter.
         void hermes
@@ -59,7 +60,7 @@ export function createHermesRun(options: HermesOptions) {
             hermesRunId,
             (event) => {
               if (event.event === "message.delta") firstOutputMs ||= Date.now() - started;
-              show(event, feed);
+              show(event);
             },
             watching.signal,
           )
@@ -184,9 +185,18 @@ function unanswered(history: Message[]): string {
   return since.flatMap((message) => (message.role === "user" ? [message.text] : [])).join("\n\n");
 }
 
-function show({ event, delta, tool }: HermesEvent, feed: LiveFeed): void {
-  if (event === "message.delta" && delta) feed.send({ type: "text", text: delta });
-  if (event === "tool.started") feed.send({ type: "working", activity: activityOf(tool ?? "") });
+/**
+ * Shows what Hermes is doing, each thing once in a row. Not its words: it thinks out loud between
+ * steps, and only the saved reply is meant for the owner.
+ */
+function showActivity(feed: LiveFeed): (event: HermesEvent) => void {
+  let last = "";
+  return ({ event, tool = "" }) => {
+    if (event !== "tool.started") return;
+    const activity = activityOf(tool);
+    if (activity !== last) feed.send({ type: "working", activity });
+    last = activity;
+  };
 }
 
 /** What the owner sees, so no names of tools. */

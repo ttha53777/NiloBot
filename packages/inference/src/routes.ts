@@ -56,7 +56,9 @@ export function hermesRoute(env: NodeJS.ProcessEnv): ModelRoute {
     throw new Error(`Hermes needs a model with LOCAL_CONTEXT_TOKENS of at least ${HERMES_CONTEXT}`);
   }
   // Free, but the host may keep prompts. Switch to a paid one before Hermes sees a real app.
-  const free = { model: "z-ai/glm-5.3:free", contextTokens: 200_000 };
+  // Free models are often busy, so OpenRouter tries these in order.
+  const models = ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "recursive/flint-v1.1:free"];
+  const free = { model: models[0]!, contextTokens: 200_000, extraBody: { models } };
   return (
     local ??
     openRouter(

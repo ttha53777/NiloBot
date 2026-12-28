@@ -1,6 +1,7 @@
 # Plan: MVP on Hermes Agent
 
-Status: **In progress**, 2026-12-28. Steps 1 and 2 are written but have never been run.
+Status: **In progress**, 2026-12-28. Steps 1 and 2 work: Hermes answers `pnpm chat` about
+the made-up restaurant.
 
 ## Goal
 
