@@ -11,11 +11,30 @@ model:
 
 platform_toolsets:
   # No memory or old sessions, so one question never leaks into the next.
-  api_server: [web, browser, terminal, file, code_execution, vision]
+  api_server: [web, browser, terminal, file, code_execution, vision, skills, todo, delegation]
 
 tools:
   tool_search:
     enabled: "off"
+
+skills:
+  # These sign in to other services, buy, call, publish, look into people or get around blocks.
+  # The optional skills that are on come from ../extra-skills.sh.
+  disabled:
+    [
+      box,
+      canvas,
+      google-workspace,
+      here-now,
+      osint-investigation,
+      scrapling,
+      shop,
+      siyuan,
+      telephony,
+    ]
+  # New skills wait for an approval that never comes. Otherwise it could note down a question in one.
+  write_approval: true
+  creation_nudge_interval: 0
 
 terminal:
   backend: local

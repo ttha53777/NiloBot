@@ -49,6 +49,7 @@ services:
     volumes:
       - office:/opt/data
       - ./config/hermes/office:/opt/nilobot:ro
+      - ./config/hermes/extra-skills.sh:/etc/cont-init.d/03-extra-skills:ro
       - ./config/hermes/office/SOUL.md:/opt/data/SOUL.md:ro
       - ${HERMES_FILES:-./config/hermes/no-files}:/opt/business:ro
     mem_limit: 1500m
@@ -74,6 +75,7 @@ services:
     volumes:
       - researcher:/opt/data
       - ./config/hermes/researcher:/opt/nilobot:ro
+      - ./config/hermes/extra-skills.sh:/etc/cont-init.d/03-extra-skills:ro
       - ./config/hermes/researcher/SOUL.md:/opt/data/SOUL.md:ro
     shm_size: 512mb # The browser needs it.
     mem_limit: 2g

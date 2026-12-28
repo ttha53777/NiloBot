@@ -68,6 +68,7 @@ company it is. A company never comes from the model.
       status, and a key that stops the same idea coming back.
 - [ ] Later: **Daily review:** a schedule in `packages/runtime` posts a message. Hermes looks around and calls
       `suggest_idea` or stays silent. NiloBot shows at most one idea a day.
+- [x] **Skills:** the office and the researcher both use Hermes's built-in skills and the useful optional ones.
 - [ ] Later: **Playbooks:** adapt Hermes's `email-inbox-triage` and `competitor-news-monitor` skills to our tools.
       Keep their MIT notice.
 - [x] **`pnpm ideas`:** shows the idea and takes yes or no.

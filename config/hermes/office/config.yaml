@@ -34,6 +34,22 @@ tools:
   tool_search:
     enabled: "off"
 
+skills:
+  # These sign in to other services, buy, call, publish, look into people or get around blocks.
+  # The optional skills that are on come from ../extra-skills.sh.
+  disabled:
+    [
+      box,
+      canvas,
+      google-workspace,
+      here-now,
+      osint-investigation,
+      scrapling,
+      shop,
+      siyuan,
+      telephony,
+    ]
+
 terminal:
   backend: local # "Local" is inside the container.
   cwd: /opt/data/workspace
