@@ -9,7 +9,7 @@ export const allowedDependencies = {
   capabilities: ["core", "audit", "policy"],
   inference: ["core", "audit", "policy"],
   memory: ["core", "inference"],
-  agent: ["core", "audit", "policy", "runtime", "capabilities", "inference", "memory"],
+  agent: ["core", "db", "audit", "policy", "runtime", "capabilities", "inference", "memory"],
   api: ["core", "audit", "policy", "runtime", "memory"],
   worker: [
     "core",

@@ -1,3 +1,4 @@
-// @nilobot/agent: Loop stages (observe, identify, prioritize, plan, execute, evaluate, improve) and the playbook engine.
-// Placeholder. Not implemented yet. See docs/architecture.md (§3 Intelligence loop).
-export {};
+// @nilobot/agent: the intelligence loop. Only the website check exists so far.
+// See docs/architecture.md (§3).
+export { checkWebsite, type WebsiteReport } from "./website/check-website.js";
+export { findProblems, type Finding, type Severity } from "./website/find-problems.js";

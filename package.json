@@ -15,7 +15,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test",
-    "worker": "tsc -b && pnpm --filter @nilobot/worker start"
+    "worker": "tsc -b && pnpm --filter @nilobot/worker start",
+    "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

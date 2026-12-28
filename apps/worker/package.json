@@ -11,7 +11,8 @@
   },
   "scripts": {
     "build": "tsc -b",
-    "start": "node --env-file-if-exists=../../.env dist/index.js"
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "check-website": "node --env-file-if-exists=../../.env dist/check-website.js"
   },
   "dependencies": {
     "@nilobot/agent": "workspace:*",
@@ -22,6 +23,7 @@
     "@nilobot/inference": "workspace:*",
     "@nilobot/memory": "workspace:*",
     "@nilobot/policy": "workspace:*",
-    "@nilobot/runtime": "workspace:*"
+    "@nilobot/runtime": "workspace:*",
+    "drizzle-orm": "^0.45.4"
   }
 }

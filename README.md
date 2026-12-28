@@ -6,8 +6,8 @@ and does the work, inside limits the owner sets.
 
 > It should feel like hiring a capable employee, not configuring enterprise software.
 
-**Status:** Phase 0, foundations. Background work, the database and the spending cap exist;
-there is no product feature yet.
+**Status:** Phase 1 has started. NiloBot can read a website and report its clear problems from
+the command line. Understanding the business and the web app come next.
 
 ## How it works
 
@@ -65,6 +65,12 @@ pnpm install
 cp .env.example .env          # add a hosted model API key
 docker compose up -d --wait   # Postgres + pgvector
 pnpm check                    # formatting, types, lint and tests, as in CI
+```
+
+Check a website and save the results (no AI yet):
+
+```sh
+pnpm check-website example.com
 ```
 
 `pnpm worker` applies database migrations and runs the background worker. Run only one at a

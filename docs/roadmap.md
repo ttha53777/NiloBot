@@ -3,14 +3,14 @@
 Phases are ordered by time to first value. Each phase names the metric it must move
 ([metrics.md](metrics.md)).
 
-## Phase 0: Foundations (now)
+## Phase 0: Foundations (done)
 
 - Repository, docs, architecture and ADRs.
 - Workspace scaffolding, checks and CI.
 - Durable execution, a minimal database and a spending cap. They moved up from Phase 3 because
   Phase 1 already crawls in the background and pays for model calls.
 
-## Phase 1: "Website in, insights out"
+## Phase 1: "Website in, insights out" (now)
 
 - Onboarding step 1: enter a website.
 - Crawl and build the company profile; run a read-only website and SEO audit.
