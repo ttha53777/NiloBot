@@ -7,7 +7,7 @@ and does the work, inside limits the owner sets.
 > It should feel like hiring a capable employee, not configuring enterprise software.
 
 **Status:** Phase 1 has started. You can talk to NiloBot from the command line. It uses tools,
-remembers what it learns and answers. It can read a website and, for the founder's own accounts, connected apps such as Gmail, Calendly, Notion and Stripe (`pnpm connect gmail "Company name"`). Next come the safety basics.
+remembers what it learns and answers. It can read a website and, for the founder's own accounts, connected apps such as Gmail, Calendly and Notion (`pnpm connect gmail "Company name"`). Next come the safety basics.
 
 ## How it works
 

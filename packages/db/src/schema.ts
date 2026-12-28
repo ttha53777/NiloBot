@@ -131,11 +131,8 @@ const APPS = [
   "google_tasks",
   "calendly",
   "notion",
-  "stripe",
-  "paypal",
   "buffer",
   "wordpress",
-  "wix",
 ] as const;
 
 /** An app that a company has connected. Use it through @nilobot/capabilities. */

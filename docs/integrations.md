@@ -1,28 +1,28 @@
 # Launch integrations
 
 The apps we want at launch and what stands between us and each one. The approach is decided in
-[ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Ten Google apps and the seven vendor apps marked below are built, read-only and for the founder's own accounts. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
+[ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Ten Google apps, Calendly, Notion, Buffer and WordPress.com are built, read-only and for the founder's own accounts. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
 
-**Checked on 2026-12-28** against vendor docs and the servers' public sign-in metadata. The seven
-built apps accepted our registration and callback address. Nobody has signed in to them yet, so reading
+**Checked on 2026-12-28** against vendor docs and the servers' public sign-in metadata. These four
+vendors accepted our registration and callback address. Nobody has signed in to them yet, so reading
 from them is unproven. This is not
 legal advice: check the current terms of each vendor before switching it on.
 
 ## Ready to try
 
-The server accepts apps that register themselves, or an API key. We found no approval step. All are
-built except Bland AI.
+The server accepts apps that register themselves, or an API key. We found no approval step. Built:
+Calendly, Notion, Buffer and WordPress.com. Stripe, PayPal and Wix were taken out again to stay small.
 
 | App | Server | Sign-in | Watch out for |
 | --- | --- | --- | --- |
-| Calendly | `mcp.calendly.com` | Automatic registration only | Separate read and write permissions. [Policy](https://developer.calendly.com/developer-policy): no replacing Calendly's own experience, and data processors need consent |
+| Calendly | `mcp.calendly.com` | Automatic registration only | Separate read and write permissions. Input names are not published, so we follow the API behind each tool and check them against the server. [Policy](https://developer.calendly.com/developer-policy): no replacing Calendly's own experience, and data processors need consent |
 | Notion | `mcp.notion.com/mcp` | Automatic | One broad permission, so read-only is up to us |
 | Stripe | `mcp.stripe.com` | Automatic, or an agent API key | [Sign-in ends after 14 days](https://docs.stripe.com/mcp). Only an agent key lasts. Other keys stop working on 2027-01-11 |
 | PayPal | `mcp.paypal.com` | Automatic | Permissions include creating invoices and payments |
 | Buffer | `mcp.buffer.com/mcp` | Automatic, or an API key | Can publish immediately. Limits depend on the customer's plan and are shared with their other tools |
 | WordPress.com | `public-api.wordpress.com/wpcom/v2/mcp/v1` | Automatic | Self-hosted sites are different: the owner has to install the [MCP Adapter plugin](https://developer.wordpress.org/news/2026/02/from-abilities-to-ai-agents-introducing-the-wordpress-mcp-adapter/). Later |
 | Wix | `mcp.wix.com/mcp` | Automatic, or an API key with account ID | One broad permission |
-| Bland AI (not built) | `api.bland.ai/v1/mcp` | [Client metadata document](https://docs.bland.ai/integrations/mcp/oauth.md), or an API key | It refused automatic registration. An API key has full access, including tools that call any API method. Calls cost money |
+| Bland AI | `api.bland.ai/v1/mcp` | [Client metadata document](https://docs.bland.ai/integrations/mcp/oauth.md), or an API key | It refused automatic registration. An API key has full access, including tools that call any API method. Calls cost money |
 
 ## Ready after we register an app
 

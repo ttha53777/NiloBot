@@ -26,7 +26,7 @@ export interface McpCall extends McpServer {
 
 export interface McpTool {
   name: string;
-  inputSchema?: { properties?: Record<string, unknown> };
+  inputSchema?: { properties?: Record<string, unknown>; required?: string[] };
 }
 
 export interface McpSession {

@@ -63,9 +63,8 @@ try {
       apps.vendors.start(app, redirectUri),
     );
     await apps.vendors.save(companyId, app, login);
-    const missing = await apps.vendors.missing(companyId, app);
-    if (missing.length > 0) {
-      console.warn(`${label} does not offer these the way we expect: ${missing.join(", ")}.`);
+    for (const problem of await apps.vendors.problems(companyId, app)) {
+      console.warn(`${label} does not work the way we expect. ${problem}`);
     }
   };
 

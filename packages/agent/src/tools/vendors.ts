@@ -2,16 +2,8 @@
 import { z } from "zod";
 import { appTool, date, endOf, id, none, startOf } from "./app-tool.js";
 
-const seconds = (time: string) => Math.floor(Date.parse(time) / 1000);
-const STRIPE = [
-  "payments",
-  "refunds",
-  "payouts",
-  "invoices",
-  "subscriptions",
-  "customers",
-  "disputes",
-] as const;
+/** Calendly names things by web address, and wants only the last part of it. */
+const lastPart = (uri: string) => uri.replace(/\/+$/, "").split("/").at(-1) ?? "";
 
 export const vendorAppTools = [
   appTool({
@@ -29,11 +21,18 @@ export const vendorAppTools = [
     app: "calendly",
     task: "calendar",
     action: "bookings",
-    description: "List the Calendly bookings between two dates.",
-    input: z.object({ user_uri: z.url().max(300), from: date, to: date }),
+    description:
+      "List the Calendly bookings between two dates, 15 at a time. For more, pass next_page_token as page_token.",
+    input: z.object({
+      user_uri: z.url().max(300),
+      from: date,
+      to: date,
+      page_token: z.string().max(1_000).optional(),
+    }),
     activity: "Looking at your bookings",
-    arguments: ({ user_uri, from, to }) => ({
+    arguments: ({ user_uri, from, to, page_token }) => ({
       user: user_uri,
+      page_token,
       min_start_time: startOf(from),
       max_start_time: endOf(to),
     }),
@@ -44,9 +43,9 @@ export const vendorAppTools = [
     task: "calendar",
     action: "guests",
     description: "See who made a Calendly booking and what they answered.",
-    input: z.object({ booking_id: z.uuid().describe("The last part of the booking's uri") }),
+    input: z.object({ booking: z.string().trim().min(1).max(300).describe("The booking's uri") }),
     activity: "Looking at a booking",
-    arguments: ({ booking_id }) => ({ uuid: booking_id }),
+    arguments: ({ booking }) => ({ uuid: lastPart(booking) }),
   }),
   appTool({
     name: "search_notion",
@@ -67,52 +66,6 @@ export const vendorAppTools = [
     input: z.object({ id: z.string().trim().min(1).max(500).describe("Its ID or web address") }),
     activity: "Reading your notes",
     arguments: (input) => input,
-  }),
-  appTool({
-    name: "get_stripe_balance",
-    app: "stripe",
-    task: "payments",
-    action: "balance",
-    description: "Get the Stripe balance. Amounts are in the smallest unit, such as cents.",
-    input: none,
-    activity: "Looking at your balance",
-    arguments: () => ({}),
-  }),
-  appTool({
-    name: "list_from_stripe",
-    app: "stripe",
-    task: "payments",
-    action: ({ what }) => what,
-    description:
-      "List what was created in Stripe between two dates, newest first and at most 20. Amounts are in the smallest unit, such as cents.",
-    input: z.object({ what: z.enum(STRIPE), from: date, to: date }),
-    activity: "Looking at your payments",
-    arguments: ({ from, to }) => ({
-      parameters: {
-        limit: 20,
-        created: { gte: seconds(startOf(from)), lte: seconds(endOf(to)) },
-      },
-    }),
-  }),
-  appTool({
-    name: "list_paypal_payments",
-    app: "paypal",
-    task: "payments",
-    action: "payments",
-    description: "List PayPal payments between two dates, at most 31 days apart.",
-    input: z.object({ from: date, to: date }),
-    activity: "Looking at your payments",
-    arguments: ({ from, to }) => ({ start_date: startOf(from), end_date: endOf(to) }),
-  }),
-  appTool({
-    name: "list_from_paypal",
-    app: "paypal",
-    task: "payments",
-    action: ({ what }) => what,
-    description: "List PayPal invoices or disputes.",
-    input: z.object({ what: z.enum(["invoices", "disputes"]) }),
-    activity: "Looking at your payments",
-    arguments: () => ({}),
   }),
   appTool({
     name: "get_buffer_account",
@@ -188,25 +141,5 @@ export const vendorAppTools = [
     }),
     activity: "Looking at your website",
     arguments: ({ site }) => ({ wpcom_site: site }),
-  }),
-  appTool({
-    name: "list_wix_sites",
-    app: "wix",
-    task: "website_content",
-    action: "sites",
-    description: "List the company's Wix sites.",
-    input: none,
-    activity: "Looking up your website",
-    arguments: () => ({}),
-  }),
-  appTool({
-    name: "read_wix_site",
-    app: "wix",
-    task: "website_content",
-    action: ({ what }) => what,
-    description: "Read the orders or contacts of a Wix site.",
-    input: z.object({ site_id: id, what: z.enum(["orders", "contacts"]) }),
-    activity: "Looking at your website",
-    arguments: ({ site_id }) => ({ siteId: site_id }),
   }),
 ];

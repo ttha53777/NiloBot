@@ -38,14 +38,15 @@ limit which AI providers may see the data.
 
 ## First version
 
-Calendly, Notion, Stripe, PayPal, Buffer, WordPress.com and Wix, for the founder's own accounts on their
+Calendly, Notion, Buffer and WordPress.com, for the founder's own accounts on their
 own computer, and read-only. The list is in `packages/capabilities/src/vendor/apps.ts`.
 
 - NiloBot registers itself at each sign-in and stores the login encrypted. Vendor addresses are written
   in our code, not looked up.
-- After signing in, it checks that the vendor still offers each read with the inputs we expect, and
-  reports what differs. Comparing full definitions, and hiding what changed, comes once we have seen
-  the real ones.
+- Before using a tool, it reads what the vendor's server offers now. A small difference in an input's
+  name is adapted to. If a tool is gone, or needs something we do not know, nothing is sent and the
+  read is not available. Calendly needs this most: it does not publish its input names.
+- Stripe, PayPal and Wix were built and taken out again on 2026-12-28, to stay small.
 - The command line stands in for the flag per app. Customers cannot connect anything yet.
 
 This does not relax any rule. Company isolation, safe storage for logins, the policy gate and the

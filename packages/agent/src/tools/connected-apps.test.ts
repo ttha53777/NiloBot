@@ -19,7 +19,7 @@ import { createToolbox } from "./tool.js";
 const companyId = parseCompanyId(randomUUID());
 const execute = vi.fn<ConnectedApps["execute"]>().mockResolvedValue({ ok: true });
 const apps: ConnectedApps = {
-  connected: () => Promise.resolve(["gmail", "google_drive", "stripe"]),
+  connected: () => Promise.resolve(["gmail", "google_drive", "wordpress"]),
   execute,
 };
 const toolbox = createToolbox(connectedAppTools(apps));
@@ -63,34 +63,41 @@ it("sends only what the app allows, and escapes what goes into a search", async 
 
 it("lets the input choose only between allowed reads", async () => {
   const context = { companyId, idempotencyKey: "k", signal: new AbortController().signal };
-  const list = (what: string) =>
-    toolbox.call(
-      {
-        id: "a",
-        name: "list_from_stripe",
-        arguments: JSON.stringify({ what, from: "2026-12-01", to: "2026-12-02" }),
-      },
-      context,
-    );
-  await list("payouts");
+  const readSite = (what: string) => {
+    const json = JSON.stringify({ what, site: "a.com" });
+    return toolbox.call({ id: "a", name: "read_wordpress_site", arguments: json }, context);
+  };
+  await readSite("posts");
   expect(execute.mock.lastCall!.slice(1, 4)).toEqual([
-    "stripe",
-    "payouts",
-    { parameters: { limit: 20, created: { gte: 1796083200, lte: 1796255999 } } },
+    "wordpress",
+    "posts",
+    { wpcom_site: "a.com" },
   ]);
   execute.mockClear();
-  expect(await list("PostRefunds")).toContain("wrong input");
+  expect(await readSite("site-delete")).toContain("wrong input");
   expect(execute).not.toHaveBeenCalled();
+});
+
+it("finds a Calendly booking by its whole address or only its ID", async () => {
+  const context = { companyId, idempotencyKey: "k", signal: new AbortController().signal };
+  for (const booking of [
+    "https://api.calendly.com/scheduled_events/GBGBDCAADAEDCRZ2",
+    "GBGBDCAADAEDCRZ2",
+  ]) {
+    const json = JSON.stringify({ booking });
+    await toolbox.call({ id: "a", name: "list_booking_guests", arguments: json }, context);
+    expect(execute.mock.lastCall![3]).toEqual({ uuid: "GBGBDCAADAEDCRZ2" });
+  }
 });
 
 it("tells the model what an app said, but not what broke on our side", async () => {
   const context = { companyId, idempotencyKey: "k", signal: new AbortController().signal };
-  const call = { id: "a", name: "get_stripe_balance", arguments: "{}" };
+  const call = { id: "a", name: "list_wordpress_sites", arguments: "{}" };
   const log = vi.spyOn(console, "error").mockReturnValue();
   execute.mockRejectedValueOnce(new McpError("No such account"));
-  expect(await toolbox.call(call, context)).toBe("Error: Stripe said: No such account");
+  expect(await toolbox.call(call, context)).toBe("Error: WordPress.com said: No such account");
   execute.mockRejectedValueOnce(new McpError("internal detail", 500));
-  expect(await toolbox.call(call, context)).toContain("Stripe did not answer");
+  expect(await toolbox.call(call, context)).toContain("WordPress.com did not answer");
   execute.mockRejectedValueOnce(new Error("secret detail"));
   expect(await toolbox.call(call, context)).not.toContain("secret");
   log.mockRestore();
@@ -105,20 +112,9 @@ it("has a tool for everything each app allows, and for nothing else", async () =
   const day = { from: "2026-12-01", to: "2026-12-02" };
   const inputs: Record<string, object[]> = {
     list_bookings: [{ user_uri: "https://api.calendly.com/users/A", ...day }],
-    list_booking_guests: [{ booking_id: randomUUID() }],
+    list_booking_guests: [{ booking: "abc" }],
     search_notion: [{ query: "menu" }],
     read_notion_page: [{ id: "page" }],
-    list_from_stripe: [
-      "payments",
-      "refunds",
-      "payouts",
-      "invoices",
-      "subscriptions",
-      "customers",
-      "disputes",
-    ].map((what) => ({ what, ...day })),
-    list_paypal_payments: [day],
-    list_from_paypal: [{ what: "invoices" }, { what: "disputes" }],
     list_social_channels: [{ organization_id: "o" }],
     list_social_posts: [{ organization_id: "o" }],
     social_media_results: [{ organization_id: "o", ...day }],
@@ -126,10 +122,6 @@ it("has a tool for everything each app allows, and for nothing else", async () =
       site: "example.com",
       what,
     })),
-    read_wix_site: [
-      { site_id: "s", what: "orders" },
-      { site_id: "s", what: "contacts" },
-    ],
   };
   for (const app of vendorAppNames) {
     execute.mockClear();

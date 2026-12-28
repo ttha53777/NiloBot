@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { CompanyId } from "@nilobot/core";
 import { companies } from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
-import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { NotConnectedError } from "../composio/linked-apps.js";
 import { createConnections, type Connections } from "../connections/connections.js";
 import { createVault } from "../connections/vault.js";
@@ -100,22 +100,28 @@ beforeEach(() => {
     renewals: 0,
     revoked: [],
     calls: [],
-    tools: [],
+    tools: [tool("execute", "name", "input", "wpcom_site")],
     canRevoke: true,
   };
-  const stripe: VendorApp = {
-    ...vendorApps.stripe,
+  const wordpress: VendorApp = {
+    ...vendorApps.wordpress,
     server: `${address}/mcp`,
-    signIn: {
-      issuer: address,
-      register: `${address}/register`,
-      authorize: `${address}/authorize`,
-      token: `${address}/token`,
-      revoke: `${address}/revoke`,
-      scope: "mcp",
-    },
+    signIn: testSignIn(),
   };
-  apps = createVendorApps(connections, { ...vendorApps, stripe });
+  apps = createVendorApps(connections, { ...vendorApps, wordpress });
+});
+
+const testSignIn = () => ({
+  issuer: address,
+  register: `${address}/register`,
+  authorize: `${address}/authorize`,
+  token: `${address}/token`,
+  revoke: `${address}/revoke`,
+  scope: "posts",
+});
+const tool = (name: string, ...inputs: string[]) => ({
+  name,
+  inputSchema: { properties: Object.fromEntries(inputs.map((input) => [input, {}])) },
 });
 
 async function addCompany(): Promise<CompanyId> {
@@ -124,7 +130,7 @@ async function addCompany(): Promise<CompanyId> {
 }
 
 async function signIn(values: Record<string, string> = {}) {
-  const started = await apps.start("stripe", HERE);
+  const started = await apps.start("wordpress", HERE);
   const query = new URL(started.url).searchParams;
   vendor.challenge = query.get("code_challenge") ?? "";
   const answer = { state: query.get("state") ?? "", code: "code", ...values };
@@ -133,15 +139,15 @@ async function signIn(values: Record<string, string> = {}) {
 
 async function connected() {
   const companyId = await addCompany();
-  await apps.save(companyId, "stripe", await signIn());
+  await apps.save(companyId, "wordpress", await signIn());
   return companyId;
 }
-const read = (companyId: CompanyId) => apps.execute(companyId, "stripe", "payouts", {});
+const read = (companyId: CompanyId) => apps.execute(companyId, "wordpress", "posts", {});
 
 test("signs in, keeps the login for one company only, and reads", async () => {
   const mine = await connected();
   const theirs = await addCompany();
-  expect(await apps.connected(mine)).toEqual(["stripe"]);
+  expect(await apps.connected(mine)).toEqual(["wordpress"]);
   expect(await apps.connected(theirs)).toEqual([]);
   expect(await read(mine)).toEqual({ ok: true });
   await expect(read(theirs)).rejects.toThrow(NotConnectedError);
@@ -156,19 +162,17 @@ test("refuses an answer that is not for this sign-in or not from this vendor", a
 test("a caller can neither pick another operation nor change a fixed one", async () => {
   const companyId = await connected();
   const execute = (name: string, inputs: Record<string, unknown>) =>
-    apps.execute(companyId, "stripe", name, inputs);
-  await expect(execute("stripe_api_write", {})).rejects.toThrow("not allowed");
+    apps.execute(companyId, "wordpress", name, inputs);
+  await expect(execute("delete_post", {})).rejects.toThrow("not allowed");
   await expect(execute("constructor", {})).rejects.toThrow("not allowed");
-  await expect(execute("payouts", { stripe_api_operation_id: "PostRefunds" })).rejects.toThrow(
-    "not allowed",
-  );
+  await expect(execute("posts", { name: "wpcom/site-delete" })).rejects.toThrow("not allowed");
   expect(vendor.calls).toEqual([]);
 
-  await execute("payouts", { parameters: { limit: 1 } });
+  await execute("posts", { wpcom_site: "a.com" });
   expect(vendor.calls).toEqual([
     {
-      name: "stripe_api_read",
-      arguments: { stripe_api_operation_id: "GetPayouts", parameters: { limit: 1 } },
+      name: "execute",
+      arguments: { name: "wpcom-mcp/posts-list", input: {}, wpcom_site: "a.com" },
     },
   ]);
 });
@@ -181,7 +185,7 @@ test("renews a refused login once for everyone who needs it, and keeps the new o
 
   apps = createVendorApps(connections, {
     ...vendorApps,
-    stripe: { ...vendorApps.stripe, server: `${address}/mcp` },
+    wordpress: { ...vendorApps.wordpress, server: `${address}/mcp` },
   });
   await read(companyId);
   expect(vendor.renewals).toBe(1);
@@ -189,7 +193,7 @@ test("renews a refused login once for everyone who needs it, and keeps the new o
 
 test("renews before a login runs out, and says when the owner has to sign in again", async () => {
   const companyId = await addCompany();
-  await apps.save(companyId, "stripe", { ...(await signIn()), expiresAt: Date.now() });
+  await apps.save(companyId, "wordpress", { ...(await signIn()), expiresAt: Date.now() });
   await read(companyId);
   expect(vendor.renewals).toBe(1);
   vendor.valid = "changed";
@@ -197,29 +201,84 @@ test("renews before a login runs out, and says when the owner has to sign in aga
   await expect(read(companyId)).rejects.toThrow(ReconnectError);
 });
 
-test("reports what the vendor changed", async () => {
+/** Calendly, whose input names we could not look up beforehand. */
+async function calendly(...tools: object[]) {
+  vendor.tools = tools;
+  const signedIn = vendorApps.calendly;
+  apps = createVendorApps(connections, {
+    ...vendorApps,
+    wordpress: { ...vendorApps.wordpress, signIn: testSignIn() },
+    calendly: { ...signedIn, server: `${address}/mcp` },
+  });
+  const companyId = await addCompany();
+  await apps.save(companyId, "calendly", await signIn());
+  return companyId;
+}
+
+test("uses the vendor's own names when they differ a little", async () => {
+  const companyId = await calendly(
+    tool("users-get_current_user"),
+    tool("meetings-list_event_invitees", "event_uuid", "email"),
+    tool(
+      "meetings-list_events",
+      ...["user", "status", "count", "minStartTime", "maxStartTime", "pageToken"],
+    ),
+  );
+  expect(await apps.problems(companyId, "calendly")).toEqual([]);
+  await apps.execute(companyId, "calendly", "guests", { uuid: "abc" });
+  const inputs = { user: "me", min_start_time: "a", max_start_time: "b", page_token: undefined };
+  await apps.execute(companyId, "calendly", "bookings", inputs);
+  expect(vendor.calls.map((call) => call.arguments)).toEqual([
+    { event_uuid: "abc" },
+    { user: "me", status: "active", count: 15, minStartTime: "a", maxStartTime: "b" },
+  ]);
+});
+
+test("sends nothing when the vendor really changed, and notices when it is back", async () => {
+  const log = vi.spyOn(console, "error").mockReturnValue();
+  const needy = tool("users-get_current_user", "plan");
+  const companyId = await calendly(
+    { ...needy, inputSchema: { ...needy.inputSchema, required: ["plan"] } },
+    tool("meetings-list_event_invitees", "invitee_uuid", "event_uuid"),
+  );
+  expect(await apps.problems(companyId, "calendly")).toEqual([
+    "account: users-get_current_user also needs plan",
+    "bookings: there is no meetings-list_events",
+    "guests: meetings-list_event_invitees has no uuid, only invitee_uuid, event_uuid",
+  ]);
+  const guests = () => apps.execute(companyId, "calendly", "guests", { uuid: "abc" });
+  await expect(guests()).rejects.toThrow("Calendly changed");
+  expect(vendor.calls).toEqual([]);
+
+  vendor.tools = [tool("meetings-list_event_invitees", "uuid")];
+  await expect(guests()).resolves.toEqual({ ok: true });
+  log.mockRestore();
+});
+
+test("never puts a fixed value under another name", async () => {
+  const log = vi.spyOn(console, "error").mockReturnValue();
   const companyId = await connected();
-  expect(await apps.missing(companyId, "stripe")).toContain("payouts");
-  const properties = { stripe_api_operation_id: {}, parameters: {} };
-  vendor.tools = [{ name: "stripe_api_read", inputSchema: { properties } }];
-  expect(await apps.missing(companyId, "stripe")).toEqual([]);
+  vendor.tools = [tool("execute", "display_name", "input", "wpcom_site")];
+  await expect(read(companyId)).rejects.toThrow("changed");
+  expect(vendor.calls).toEqual([]);
+  log.mockRestore();
 });
 
 test("disconnecting cancels the login, and forgets it even if that fails", async () => {
   const first = await connected();
   const token = vendor.refresh;
-  expect(await apps.disconnect(first, "stripe")).toEqual({ cancelled: true });
+  expect(await apps.disconnect(first, "wordpress")).toEqual({ cancelled: true });
   expect(vendor.revoked).toEqual([token]);
-  expect(await apps.disconnect(first, "stripe")).toBeNull();
+  expect(await apps.disconnect(first, "wordpress")).toBeNull();
 
   const second = await connected();
   vendor.canRevoke = false;
-  expect(await apps.disconnect(second, "stripe")).toEqual({ cancelled: false });
+  expect(await apps.disconnect(second, "wordpress")).toEqual({ cancelled: false });
   expect(await apps.connected(second)).toEqual([]);
 });
 
 test("a login that is renewed while disconnecting does not come back", async () => {
-  const connection = { companyId: await addCompany(), app: "wix" as const, account: "vendor" };
+  const connection = { companyId: await addCompany(), app: "calendly" as const, account: "vendor" };
   await connections.renew(connection, "late");
   expect(await connections.secret(connection)).toBeNull();
 });
@@ -235,11 +294,7 @@ test("every app only uses safe addresses, reads, and says what it allows", () =>
       expect(tool).not.toMatch(/write|create|update|delete|cancel|send|manage/i);
       expect(inputs.filter((input) => input in fixed)).toEqual([]);
       // A tool that can do anything must have its action pinned.
-      if (tool === "stripe_api_read") {
-        expect(fixed["stripe_api_operation_id"]).toMatch(/^Get/);
-      }
       if (tool === "execute") expect(fixed["name"]).toMatch(/(-list|-sites|-overview)$/);
-      if (tool === "CallWixSiteAPI") expect(fixed["url"]).toMatch(/\/(search|query)$/);
     }
   }
 });

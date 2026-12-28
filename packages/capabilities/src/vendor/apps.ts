@@ -43,22 +43,11 @@ export interface VendorApp {
 
 const app = <Name extends string>(apps: Record<Name, VendorApp>) => apps;
 
-const stripe = (operation: string): VendorRead => ({
-  tool: "stripe_api_read",
-  fixed: { stripe_api_operation_id: operation },
-  inputs: ["parameters"],
-});
 const wordpress = (name: string, inputs: string[] = ["wpcom_site"]): VendorRead => ({
   tool: "execute",
   fixed: { name, input: {} },
   inputs,
 });
-const wix = (url: string, body: object): VendorRead => ({
-  tool: "CallWixSiteAPI",
-  fixed: { url, method: "POST", body },
-  inputs: ["siteId"],
-});
-
 export const vendorApps = app({
   calendly: {
     label: "Calendly",
@@ -74,12 +63,13 @@ export const vendorApps = app({
     },
     vendorAllows: "see your event types, bookings and the people who booked",
     niloBotDoes: "see your bookings and who made them",
+    // Calendly does not publish the input names. These are from the API behind each tool.
     reads: {
       account: { tool: "users-get_current_user" },
       bookings: {
         tool: "meetings-list_events",
-        fixed: { status: "active", count: 50 },
-        inputs: ["user", "min_start_time", "max_start_time"],
+        fixed: { status: "active", count: 15 },
+        inputs: ["user", "min_start_time", "max_start_time", "page_token"],
       },
       guests: { tool: "meetings-list_event_invitees", inputs: ["uuid"] },
     },
@@ -101,59 +91,6 @@ export const vendorApps = app({
     reads: {
       search: { tool: "notion-search", fixed: { page_size: 20 }, inputs: ["query"] },
       page: { tool: "notion-fetch", inputs: ["id"] },
-    },
-  },
-  stripe: {
-    label: "Stripe",
-    server: "https://mcp.stripe.com",
-    resource: "https://mcp.stripe.com",
-    signIn: {
-      issuer: "https://access.stripe.com/mcp",
-      register: "https://access.stripe.com/mcp/oauth2/register",
-      authorize: "https://access.stripe.com/mcp/oauth2/authorize",
-      token: "https://access.stripe.com/mcp/oauth2/token",
-      revoke: "https://access.stripe.com/mcp/oauth2/revoke",
-      scope: "mcp",
-    },
-    vendorAllows: "do whatever you tick on Stripe's page, which can include moving money",
-    niloBotDoes: "read payments, payouts, invoices, subscriptions, customers and disputes",
-    note: "Choose one account and only read access on Stripe's page. Stripe asks you to sign in again every 14 days.",
-    reads: {
-      balance: { ...stripe("GetBalance"), inputs: [] },
-      payments: stripe("GetPaymentIntents"),
-      refunds: stripe("GetRefunds"),
-      payouts: stripe("GetPayouts"),
-      invoices: stripe("GetInvoices"),
-      subscriptions: stripe("GetSubscriptions"),
-      customers: stripe("GetCustomers"),
-      disputes: stripe("GetDisputes"),
-    },
-  },
-  paypal: {
-    label: "PayPal",
-    server: "https://mcp.paypal.com/mcp",
-    resource: "https://mcp.paypal.com/mcp",
-    signIn: {
-      issuer: "https://mcp.paypal.com",
-      register: "https://mcp.paypal.com/register",
-      authorize: "https://mcp.paypal.com/authorize",
-      token: "https://mcp.paypal.com/token",
-      revoke: "https://mcp.paypal.com/token",
-      // Leaves out the permission to take payments. Invoicing has no read-only version.
-      scope: [
-        "openid",
-        "email",
-        "https://uri.paypal.com/services/invoicing",
-        "https://uri.paypal.com/services/reporting/search/read",
-        "https://uri.paypal.com/services/disputes/read",
-      ].join(" "),
-    },
-    vendorAllows: "see payments and disputes, and see, create and send invoices",
-    niloBotDoes: "read payments, invoices and disputes",
-    reads: {
-      payments: { tool: "list_transactions", inputs: ["start_date", "end_date"] },
-      invoices: { tool: "list_invoices", fixed: { page: 1, page_size: 50 } },
-      disputes: { tool: "list_disputes" },
     },
   },
   buffer: {
@@ -200,30 +137,6 @@ export const vendorApps = app({
       pages: wordpress("wpcom-mcp/pages-list"),
       comments: wordpress("wpcom-mcp/comments-list"),
       visitors: wordpress("wpcom/jetpack-stats-overview"),
-    },
-  },
-  wix: {
-    label: "Wix",
-    server: "https://mcp.wix.com/mcp",
-    resource: "https://mcp.wix.com/mcp",
-    signIn: {
-      issuer: "https://mcp.wix.com",
-      register: "https://mcp.wix.com/register",
-      authorize: "https://mcp.wix.com/authorize",
-      token: "https://mcp.wix.com/token",
-      revoke: "https://mcp.wix.com/token",
-      scope: "offline_access",
-    },
-    vendorAllows: "see, change and publish everything on your Wix sites",
-    niloBotDoes: "read your sites, orders and contacts",
-    reads: {
-      sites: { tool: "ListWixSites" },
-      orders: wix("https://www.wixapis.com/ecom/v1/orders/search", {
-        search: { cursorPaging: { limit: 50 } },
-      }),
-      contacts: wix("https://www.wixapis.com/contacts/v4/contacts/query", {
-        query: { paging: { limit: 50 } },
-      }),
     },
   },
 });
