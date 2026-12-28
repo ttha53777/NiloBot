@@ -3,6 +3,7 @@
 export {
   crawlSite,
   CrawlError,
+  siteName,
   type CrawlLimit,
   type CrawlOptions,
   type SiteCrawl,

@@ -150,7 +150,7 @@ export function findProblems(site: SiteCrawl): Finding[] {
     severity: "low",
     title: `${count(images, "image")} ${images === 1 ? "has" : "have"} no text description`,
     why: "People who use screen readers miss them, and Google cannot tell what they show.",
-    fix: "Add a short description (alt text) to each image that carries meaning.",
+    fix: "Add a short description (alt text) to each image that carries meaning, and an empty one to decoration.",
     evidence: urls(noAlt),
   });
 

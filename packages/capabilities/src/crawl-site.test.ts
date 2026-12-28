@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crawlSite, CrawlError } from "./crawl-site.js";
+import { crawlSite, CrawlError, siteName } from "./crawl-site.js";
 import { BlockedUrlError, type PublicPage } from "./public-fetch.js";
 import { readPage } from "./read-page.js";
 
@@ -22,7 +22,11 @@ function site(answers: Record<string, Answer>) {
       ...(typeof answer === "string" ? {} : answer),
     });
   };
-  return { requests, crawl: (address = "shop.test") => crawlSite(address, { fetchPage }) };
+  return {
+    requests,
+    fetchPage,
+    crawl: (address = "shop.test") => crawlSite(address, { fetchPage }),
+  };
 }
 const linksTo = (...hrefs: string[]) => hrefs.map((href) => `<a href="${href}">x</a>`).join("");
 const robots = (text: string) => ({ body: Buffer.from(text), contentType: "text/plain" });
@@ -80,13 +84,14 @@ describe("crawlSite", () => {
           "/menu.pdf",
           "/logout",
           "/?add-to-cart=5",
-          "/cart?remove=5",
+          "/cart/",
+          "/my-account",
           "/how-to-remove-stains",
         ) + '<a href="/secret" rel="nofollow">x</a>',
       "https://shop.test/how-to-remove-stains": "",
     });
     expect((await crawl()).pages).toHaveLength(2);
-    expect(requests.some((url) => /pdf|logout|cart|secret/.test(url))).toBe(false);
+    expect(requests.some((url) => /pdf|logout|cart|account|secret/.test(url))).toBe(false);
   });
 
   it("obeys robots.txt, including after a redirect", async () => {
@@ -108,6 +113,31 @@ describe("crawlSite", () => {
     });
     expect(await crawl()).toMatchObject({ pages: [], hiddenFromGoogle: true, limits: ["robots"] });
     expect(requests).toEqual(["https://shop.test/robots.txt"]);
+  });
+
+  it("starts at the homepage when given another page, then reads that page", async () => {
+    const { crawl, requests } = site({
+      "https://shop.test/": linksTo("/a", "/market?utm_source=x"),
+      "https://shop.test/a": "",
+      "https://shop.test/market": "",
+    });
+    const result = await crawl("https://shop.test/market?gad_source=1&gclid=abc#top");
+    expect(result.siteUrl).toBe("https://shop.test/");
+    expect(requests.slice(0, 3)).toEqual([
+      "https://shop.test/robots.txt",
+      "https://shop.test/",
+      "https://shop.test/market",
+    ]);
+    expect(result.pages).toHaveLength(3);
+  });
+
+  it("says so when time ran out because the site asks for pauses", async () => {
+    const { fetchPage } = site({
+      "https://shop.test/robots.txt": robots("User-agent: *\nCrawl-delay: 10"),
+      "https://shop.test/": linksTo("/a"),
+    });
+    const result = await crawlSite("shop.test", { fetchPage, maxMs: 5_000 });
+    expect(result.limits).toEqual(["crawl-delay"]);
   });
 
   it("stops at the page limit", async () => {
@@ -136,12 +166,12 @@ describe("crawlSite", () => {
 
   it("does not call a site insecure because one redirect drops to http", async () => {
     const { crawl } = site({
-      "https://shop.test/js": { url: "http://shop.test/js/" },
-      "https://shop.test/js/": "hi",
-      "http://shop.test/js/": "hi",
+      "https://shop.test/": { url: "http://shop.test/home" },
+      "https://shop.test/home": "hi",
+      "http://shop.test/home": "hi",
     });
-    expect(await crawl("shop.test/js")).toMatchObject({
-      siteUrl: "https://shop.test/js/",
+    expect(await crawl()).toMatchObject({
+      siteUrl: "https://shop.test/home",
       redirectsToHttps: false,
     });
   });
@@ -161,6 +191,10 @@ describe("crawlSite", () => {
       await expect(attempt).rejects.toThrow(new RegExp(message));
     },
   );
+});
+
+it.each(["shop.test", " https://WWW.shop.test/a?gclid=1#b "])("names the site in %j", (address) => {
+  expect(siteName(address)).toBe("shop.test");
 });
 
 describe("readPage", () => {

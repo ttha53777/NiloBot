@@ -1,7 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import robotsParser from "robots-parser";
 import { BlockedUrlError, fetchPublicUrl, type PublicPage } from "./public-fetch.js";
-import { readPage, type SitePage } from "./read-page.js";
+import { readPage, type PageLink, type SitePage } from "./read-page.js";
 
 export type { SitePage } from "./read-page.js";
 
@@ -15,6 +15,8 @@ export type CrawlLimit =
   /** There were more pages than we read. */
   | "page-limit"
   | "time-limit"
+  /** The site asks crawlers to pause between pages, so time ran out. */
+  | "crawl-delay"
   /** robots.txt asks us not to read some pages. */
   | "robots"
   /** Some pages turned us away. */
@@ -52,6 +54,18 @@ const FILE = /\.(?!html?$|php$|aspx?$|jsp$)[a-z0-9]{2,5}$/i;
 const ACTION =
   /add[-_]to[-_]cart|[?&]action=|[/?&=](log-?out|sign-?out|unsubscribe|delete|remove)([/?&=]|$)/i;
 
+// Every shop and login system has these, and they say nothing about the business.
+const UTILITY = /\/(cart|basket|checkout|my-account|account|log-?in|sign-?in|wp-login\.php)(\/|$)/i;
+// Added by ads and newsletters. Following them would count as a click and repeat pages.
+const TRACKING = /^(utm_.*|gad_.*|gclid|gbraid|wbraid|fbclid|msclkid|mc_[ce]id)$/i;
+
+function withoutTracking(address: string): string {
+  const url = new URL(address);
+  const names = [...url.searchParams.keys()].filter((name) => TRACKING.test(name));
+  for (const name of names) url.searchParams.delete(name);
+  return url.href;
+}
+
 const siteOf = (url: string) => new URL(url).host.replace(/^www\./, "");
 /** Treats /about, /about/ and /about/index.html as one page. */
 const pageKey = (url: string) => {
@@ -70,10 +84,11 @@ interface Robots {
 /** Reads the public pages of one website, politely and within limits. */
 export async function crawlSite(
   address: string,
-  { maxPages = 30, maxMs = 120_000, fetchPage = fetchPublicUrl }: CrawlOptions = {},
+  { maxPages = 30, maxMs = 300_000, fetchPage = fetchPublicUrl }: CrawlOptions = {},
 ): Promise<SiteCrawl> {
   const deadline = Date.now() + maxMs;
-  const { url: siteUrl, home, robots } = await openHomepage(address, fetchPage);
+  const typed = parseAddress(address);
+  const { url: siteUrl, home, robots } = await openHomepage(typed, fetchPage);
   const hiddenFromGoogle = robots.hidesFromGoogle(siteUrl);
   const limits = new Set<CrawlLimit>();
   if (!home) {
@@ -92,11 +107,14 @@ export async function crawlSite(
   const failed = new Map<string, { url: string; status: number }>();
   const seen = new Set(pages.keys());
   const queue: string[] = [];
-  const enqueueLinks = (page: SitePage) => {
-    for (const { url, follow } of page.links) {
+  const enqueue = (links: PageLink[]) => {
+    for (const link of links) {
+      const url = withoutTracking(link.url);
       if (siteOf(url) !== siteOf(siteUrl) || seen.has(pageKey(url))) continue;
       const { pathname } = new URL(url);
-      if (!follow || FILE.test(pathname) || ACTION.test(url)) continue;
+      if (!link.follow || FILE.test(pathname) || UTILITY.test(pathname) || ACTION.test(url)) {
+        continue;
+      }
       seen.add(pageKey(url));
       if (robots.allows(url)) queue.push(url);
       else limits.add("robots");
@@ -123,11 +141,13 @@ export async function crawlSite(
       seen.add(key);
       const content = readPage(page);
       pages.set(key, content);
-      enqueueLinks(content);
+      enqueue(content.links);
     }
   };
 
-  enqueueLinks(homepage);
+  // If someone gave us a particular page, read it right after the homepage.
+  const typedPage = new URL(typed.pathname + typed.search, siteUrl).href;
+  enqueue([{ url: typedPage, follow: true }, ...homepage.links]);
   const batchSize = robots.delaySeconds > 0 ? 1 : CONCURRENCY;
   let visited = 1;
   while (queue.length > 0) {
@@ -136,7 +156,7 @@ export async function crawlSite(
       break;
     }
     if (Date.now() + robots.delaySeconds * 1000 >= deadline) {
-      limits.add("time-limit");
+      limits.add(robots.delaySeconds > 0 ? "crawl-delay" : "time-limit");
       break;
     }
     if (robots.delaySeconds > 0) await delay(robots.delaySeconds * 1000);
@@ -151,7 +171,9 @@ export async function crawlSite(
     ...failure,
     linkedFrom: read
       .filter(({ links }) =>
-        links.some(({ url }) => siteOf(url) === siteOf(siteUrl) && pageKey(url) === key),
+        links.some(
+          ({ url }) => siteOf(url) === siteOf(siteUrl) && pageKey(withoutTracking(url)) === key,
+        ),
       )
       .map((page) => page.url),
   }));
@@ -165,23 +187,30 @@ export async function crawlSite(
   };
 }
 
-/** Tries https first, whatever was typed. `home` is null if robots.txt does not allow us in. */
-async function openHomepage(
-  address: string,
-  fetchPage: (url: string) => Promise<PublicPage>,
-): Promise<{ url: string; home: PublicPage | null; robots: Robots }> {
+/** The same for every way of writing a site's address, such as "example.com". */
+export function siteName(address: string): string {
+  return siteOf(parseAddress(address).href);
+}
+
+function parseAddress(address: string): URL {
   const trimmed = address.trim();
   const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   if (!URL.canParse(withScheme) || !/^https?:/i.test(withScheme)) {
     throw new CrawlError("That does not look like a website address.");
   }
+  return new URL(withScheme);
+}
 
+/** Tries https first, whatever was typed. `home` is null if robots.txt does not allow us in. */
+async function openHomepage(
+  typed: URL,
+  fetchPage: (url: string) => Promise<PublicPage>,
+): Promise<{ url: string; home: PublicPage | null; robots: Robots }> {
   let problem = "The website did not respond.";
   // https gets a second chance, so a blip does not make a secure site look insecure.
   for (const scheme of ["https:", "https:", "http:"]) {
-    const start = new URL(withScheme);
+    const start = new URL("/", typed);
     start.protocol = scheme;
-    start.hash = "";
     try {
       let robots = await readRobots(start.href, fetchPage);
       if (!robots.allows(start.href)) return { url: start.href, home: null, robots };

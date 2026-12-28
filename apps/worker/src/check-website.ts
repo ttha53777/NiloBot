@@ -1,13 +1,15 @@
 // Checks a website from the command line: pnpm check-website example.com
 // It runs directly instead of as background work, so it is safe while the worker is running.
 import { checkWebsite, type WebsiteReport } from "@nilobot/agent";
-import { CrawlError } from "@nilobot/capabilities";
+import { CrawlError, siteName } from "@nilobot/capabilities";
 import { companies, connect, migrateDatabase, type Db } from "@nilobot/db";
 import { eq } from "drizzle-orm";
 
 const LIMITS: Record<WebsiteReport["limits"][number], string> = {
   "page-limit": "The site has more pages than I read.",
   "time-limit": "The site was slow, so I stopped before reading everything.",
+  "crawl-delay":
+    "The site asks crawlers to pause between pages, so I ran out of time before reading everything.",
   robots: "The site asks crawlers to stay out of some or all pages, so I did not read those.",
   refused: "Some pages turned me away.",
   unreachable: "Some pages did not load for me. That may be a problem on my side.",
@@ -63,7 +65,8 @@ if (!address) {
   await migrateDatabase(databaseUrl);
   const database = connect(databaseUrl);
   try {
-    const companyId = await findOrAddCompany(database.db, address.trim().toLowerCase());
+    const companyId = await findOrAddCompany(database.db, siteName(address));
+    console.log("Reading the website. This can take up to 5 minutes.");
     print(await checkWebsite(database.db, { companyId, address }));
   } catch (error) {
     if (!(error instanceof CrawlError)) throw error;
