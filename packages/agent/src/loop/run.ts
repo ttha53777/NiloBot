@@ -6,7 +6,7 @@ import { defineWorkflow } from "@nilobot/runtime";
 import { eq } from "drizzle-orm";
 import type { Toolbox } from "../tools/tool.js";
 import { buildContext } from "./context.js";
-import { createRunStore } from "./conversation.js";
+import { createRunStore, readHistory } from "./conversation.js";
 import { createLiveFeed } from "./live.js";
 
 export interface RunLimits {
@@ -77,7 +77,8 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
           Date.now() - run.createdAt.getTime() >= maxMs;
         const room = inference.contextTokens("reasoning");
         const maxOutputTokens = Math.min(MAX_OUTPUT_TOKENS, Math.floor(room / 4));
-        const toolRoom = Math.ceil(JSON.stringify(toolbox.specs).length / 2);
+        const tools = await toolbox.specs({ companyId, history });
+        const toolRoom = Math.ceil(JSON.stringify(tools).length / 2);
         const [company] = await db.select().from(companies).where(eq(companies.id, companyId));
         const messages = buildContext({
           company: company!,
@@ -93,7 +94,7 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
           companyId,
           task: "reasoning",
           messages,
-          tools: toolbox.specs, // Also when wrapping up: providers want them if history has calls.
+          tools, // Also when wrapping up: providers want them if history has calls.
           maxOutputTokens,
           signal: AbortSignal.any([cancelled, AbortSignal.timeout(MODEL_TIMEOUT_MS)]),
           onText: (text) => feed.send({ type: "text", text }),
@@ -125,7 +126,13 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
         if (!call) throw new Error("Tool call not found");
         const tool = toolbox.find(call.name);
         if (tool) feed.send({ type: "working", activity: tool.activity });
-        const text = await toolbox.call(call, { companyId, idempotencyKey, signal });
+        // A model can name a tool it was not given. It must not work.
+        // Not store.load: it would also read new messages, between a call and its result.
+        const history = await readHistory(db, { companyId, threadId });
+        const text =
+          !tool || (await toolbox.offers(call.name, { companyId, history }))
+            ? await toolbox.call(call, { companyId, idempotencyKey, signal })
+            : `Error: ${call.name} is not open. Open the task it belongs to first.`;
         await store.saveToolResult(runId, key, call.id, text);
       });
 

@@ -31,7 +31,7 @@ system exposes to the business owner. The rule is in [principles.md](principles.
                           │                   │
                   ┌───────▼───────────────────▼───────┐
                   │ 6. Capability & tool layer         │
-                  │  connectors · MCP · Zapier · APIs  │
+                  │  MCP servers · APIs · built-in     │
                   └───────────────────────────────────┘
 
          8. Audit & observability: every layer writes to it
@@ -149,10 +149,9 @@ The planner works with **capabilities** ("send SMS", "update web page", "create 
 event", "read orders"), not with specific vendors. A capability registry maps each one to
 whichever **provider** the company has connected:
 
-- **Native connectors**: OAuth-based integrations to common SaaS tools.
-- **MCP servers**: discovered and attached dynamically; their tools are mapped to capabilities.
-- **Zapier and similar platforms**: to reach the long tail of apps.
-- **Direct APIs**: for anything else, called through generated and sandboxed clients.
+- **MCP servers**: run by the app's own vendor. We review which tools to use
+  ([ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md)).
+- **Direct APIs**: where a vendor has no usable server.
 - **Built-in services**: web crawling and auditing, browser automation, telephony and SMS,
   content generation.
 
@@ -223,13 +222,12 @@ your Services page to improve search ranking. Undo").
 | `packages/agent` | 3 | Loop stages and playbook engine |
 | `packages/runtime` | 4 | Workflow, schedule and event abstractions |
 | `packages/policy` | 5 | Policy gate, autonomy, budgets, approvals |
-| `packages/capabilities` | 6 | Capability registry, connectors, MCP and Zapier adapters |
+| `packages/capabilities` | 6 | Capability registry, app connections and MCP client |
 | `packages/inference` | 7 | Inference gateway and provider adapters |
 | `packages/audit` | 8 | Audit log and event schema |
 
 ## Open questions
 
-- Managed OAuth provider vs. building our own connector auth.
 - Sandboxing technology for generated code and browser automation.
 - Pricing model and how it relates to customer-visible budgets.
 - How much of the trust ramp is per action category versus per playbook.

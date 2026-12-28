@@ -3,6 +3,9 @@
 Status: **In progress**, 2026-12-28. Step 1 works with a real account. Still to check: that it
 still works two hours later.
 
+**Since then:** Google apps connect through Composio ([ADR-0010](../adr/0010-google-apps-through-composio.md)).
+That replaces step 1 and the rules about read permission below.
+
 ## Goal
 
 Connect one inbox, the founder's own, read-only. NiloBot notices new email by itself and brings up
@@ -22,6 +25,8 @@ Checked on 2026-12-28. Sources are at the end.
    **February 1, 2027**. It also covers software that regularly collects email for an AI to read. So we
    use MCP for noticing new email too, and not the regular Gmail API. That leaves one way in, and less
    to build.
+   **Changed the same day:** we use the regular Gmail API for now, because the rule is not in force yet
+   ([ADR-0009](../adr/0009-gmail-through-the-regular-api.md)).
 2. **The MCP server can also send, reply, forward and trash.** We ask Google for read permission only
    (`gmail.readonly`), so Google itself refuses everything else, whatever the agent tries.
 3. **A "Personal" Google project** lets the founder connect their own account without a review and
@@ -71,9 +76,8 @@ Each step is one pull request that works by itself.
 
 ### 2. Read
 
-- Two read-only tools, `search_email` and `read_email`. They call Google's MCP server, but with our own
-  short descriptions. Google's description of search alone is several pages long, and would be paid for
-  on every request.
+- Two read-only tools, `search_email` and `read_email`. They use `search` and `read` of our Gmail
+  connector (done, ADR-0009), with our own short descriptions.
 - Switch to a model host that keeps no prompts. **The free model must not see real email**, so the
   worker refuses to use these tools with it.
 - **Done when** "Is there anything I still need to answer?" gives a correct answer in `pnpm chat`.
@@ -114,7 +118,7 @@ Each step is one pull request that works by itself.
 
 The project rules require company isolation before a real customer's data. This is the founder's own
 account on the founder's own computer, so it can come first. [ADR-0008](../adr/0008-connecting-apps-and-gmail.md) records that exception,
-together with the token storage and the use of Google's MCP server.
+together with the token storage.
 
 ## Before anyone else connects
 
@@ -146,7 +150,8 @@ Answered in step 1, on 2026-12-28:
 
 Still open:
 
-- Do the February rules cover ordinary Gmail accounts, or only Workspace? Using MCP is right either way.
+- Do the February rules cover ordinary Gmail accounts, or only Workspace? This decides whether we have to
+  move back to MCP (ADR-0009).
 
 ## Sources
 

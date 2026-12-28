@@ -1,13 +1,25 @@
 // @nilobot/capabilities: what the AI can do in the outside world. So far it can read public
-// websites and a connected Gmail account. See docs/architecture.md (§6).
+// websites and connected Google apps. See docs/architecture.md (§6).
 export {
   createConnections,
   type AppName,
   type Connection,
   type Connections,
 } from "./connections/connections.js";
+export {
+  consentText,
+  googleAppNames,
+  googleApps,
+  isGoogleApp,
+  switchedOnApps,
+  type GoogleApp,
+  type GoogleAppName,
+} from "./composio/apps.js";
+export { ComposioError, createComposio, type Composio } from "./composio/client.js";
+export { createLinkedApps, NotConnectedError, type LinkedApps } from "./composio/linked-apps.js";
 export { createVault, type Vault } from "./connections/vault.js";
-export { createGmail, type EmailThread, type Gmail } from "./google/gmail.js";
+export type { Email, EmailSummary } from "./google/gmail-message.js";
+export { createGmail, GmailError, type EmailThread, type Gmail } from "./google/gmail.js";
 export {
   createGoogleOAuth,
   ReconnectError,

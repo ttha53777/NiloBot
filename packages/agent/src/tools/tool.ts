@@ -1,4 +1,4 @@
-import type { CompanyId, ToolCall } from "@nilobot/core";
+import type { CompanyId, Message, ToolCall } from "@nilobot/core";
 import type { ToolSpec } from "@nilobot/inference";
 import { z } from "zod";
 
@@ -18,6 +18,12 @@ export interface ToolContext {
   signal: AbortSignal;
 }
 
+/** What decides whether a tool is offered right now. */
+export interface Situation {
+  companyId: CompanyId;
+  history: Message[];
+}
+
 export interface Tool<Input = unknown> {
   name: string;
   /** Tells the model what it does and when to use it. */
@@ -26,6 +32,8 @@ export interface Tool<Input = unknown> {
   effect: ToolEffect;
   /** What the owner sees while it runs, such as "Reading your website". */
   activity: string;
+  /** Leave out for tools that are always offered. */
+  available?(situation: Situation): boolean | Promise<boolean>;
   /** Default 30 seconds. */
   timeoutMs?: number;
   /** The result goes to the model as JSON, or as it is when it is text. */
@@ -41,7 +49,10 @@ export class ToolError extends Error {
 export const defineTool = <Input>(tool: Tool<Input>): Tool => tool;
 
 export interface Toolbox {
-  specs: ToolSpec[];
+  /** The tools to offer now. */
+  specs(situation: Situation): Promise<ToolSpec[]>;
+  /** False for a tool that exists but was not offered. */
+  offers(name: string, situation: Situation): Promise<boolean>;
   /** Null for a name the model made up. */
   find(name: string): Tool | null;
   /** Never throws because of the tool or the model: what went wrong is told to the model. */
@@ -66,10 +77,21 @@ export function createToolbox(tools: Tool[]): Toolbox {
   }
   const find = (name: string) => byName.get(name) ?? null;
 
+  const offered = async (tool: Tool, situation: Situation) =>
+    (await tool.available?.(situation)) ?? true;
+  const spec = ({ name, description, input }: Tool) => {
+    return { name, description, parameters: z.toJSONSchema(input, { io: "input" }) };
+  };
+
   return {
-    specs: tools.map(({ name, description, input }) => {
-      return { name, description, parameters: z.toJSONSchema(input, { io: "input" }) };
-    }),
+    async specs(situation) {
+      const yes = await Promise.all(tools.map((tool) => offered(tool, situation)));
+      return tools.filter((_, index) => yes[index]).map(spec);
+    },
+    async offers(name, situation) {
+      const tool = find(name);
+      return tool !== null && offered(tool, situation);
+    },
     find,
     async call({ name, arguments: json }, context) {
       const tool = find(name);

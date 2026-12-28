@@ -1,6 +1,6 @@
 # ADR-0008: Connecting apps, starting with Gmail
 
-- **Status:** Accepted
+- **Status:** Accepted. Decisions 1 to 4 are replaced by [ADR-0010](0010-google-apps-through-composio.md)
 - **Date:** 2026-12-28
 
 ## Context

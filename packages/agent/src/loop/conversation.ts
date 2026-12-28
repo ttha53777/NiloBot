@@ -45,6 +45,28 @@ export async function postMessage(
   });
 }
 
+/**
+ * Deletes every conversation in which the agent used one of these tools. Their results are in it,
+ * so this is how what came from a disconnected app is forgotten.
+ */
+export async function forgetConversationsThatUsed(
+  db: Db,
+  companyId: CompanyId,
+  toolNames: string[],
+): Promise<number> {
+  const names = sql.join(
+    toolNames.map((name) => sql`${name}`),
+    sql`, `,
+  );
+  const deleted = await db.execute(sql`
+    delete from agent_threads t where t.company_id = ${companyId} and exists (
+      select 1 from agent_messages m,
+        jsonb_array_elements(coalesce(m.content -> 'toolCalls', '[]'::jsonb)) call
+      where m.thread_id = t.id and call ->> 'name' in (${names})
+    )`);
+  return deleted.rowCount ?? 0;
+}
+
 /** The conversation as the agent has seen it, oldest first. */
 export async function readHistory(db: Db | Tx, thread: ThreadRef): Promise<Message[]> {
   const rows = await db

@@ -114,41 +114,138 @@ test("disconnecting twice is fine, but a failure is reported", async () => {
 
 const connection = { companyId: "c" as CompanyId, app: "gmail" as const, account: "a@b.c" };
 
-test("searching reuses the access until it runs out", async () => {
-  let secret: string | null = "refresh";
-  let lasts = 3600;
-  const connections = { secret: () => Promise.resolve(secret) } as unknown as Connections;
-  const gmail = createGmail({ connections, google: oauth(), server: `${address}/mcp` });
-  reply = ({ path }) =>
-    path === "/token"
-      ? { body: { access_token: "access", expires_in: lasts } }
+/** Signed in, with Gmail answering from `gmailReply`. */
+function openGmail(gmailReply: (request: Received) => Reply) {
+  const login = { secret: "refresh" as string | null, lasts: 3600 };
+  const connections = { secret: () => Promise.resolve(login.secret) } as unknown as Connections;
+  reply = (request) =>
+    request.path === "/token"
+      ? { body: { access_token: "access", expires_in: login.lasts } }
+      : gmailReply(request);
+  return { login, gmail: createGmail({ connections, google: oauth(), api: address }) };
+}
+const base64 = (text: string) => Buffer.from(text).toString("base64url");
+
+test("searching returns who, what and when", async () => {
+  const { gmail } = openGmail(({ path }) =>
+    path.startsWith("/users/me/threads?")
+      ? { body: { threads: [{ id: "t1" }, { id: "t2" }] } }
       : {
           body: {
-            jsonrpc: "2.0",
-            id: 1,
-            result: { structuredContent: { threads: [{ id: "t" }] } },
+            messages: [
+              {
+                id: "m",
+                internalDate: "1767225600000",
+                labelIds: ["UNREAD"],
+                snippet: "It&#39;s late",
+                payload: { headers: [{ name: "from", value: "Ada <ada@x.com>" }] },
+              },
+            ],
           },
-        };
-  const paths = () => received.splice(0).map((r) => r.path);
-
-  expect(await gmail.search(connection, "in:inbox", { limit: 5 })).toEqual([{ id: "t" }]);
-  expect(received[1]?.headers.authorization).toBe("Bearer access");
-  expect(JSON.parse(received[1]?.body ?? "")).toMatchObject({
-    method: "tools/call",
-    params: { name: "search_threads", arguments: { query: "in:inbox", pageSize: 5 } },
+        },
+  );
+  const found = await gmail.search(connection, "in:inbox", { limit: 5 });
+  expect(found.map(({ id }) => id)).toEqual(["t1", "t2"]);
+  expect(found[0]).toEqual({
+    id: "t1",
+    viewUrl: "https://mail.google.com/mail/?authuser=a%40b.c#all/t1",
+    messages: [
+      {
+        id: "m",
+        sender: "Ada <ada@x.com>",
+        to: "",
+        subject: "",
+        snippet: "It's late",
+        date: "2026-01-01T00:00:00.000Z",
+        labelIds: ["UNREAD"],
+      },
+    ],
   });
-  paths();
-  await gmail.search(connection, "x");
-  expect(paths()).toEqual(["/mcp"]);
+  expect(received[1]?.path).toBe("/users/me/threads?q=in%3Ainbox&maxResults=5");
+  expect(received[1]?.headers.authorization).toBe("Bearer access");
+  expect(received[2]?.path).toContain("format=metadata");
+});
 
-  secret = "connected again";
-  lasts = 30;
-  await gmail.search(connection, "x");
-  await gmail.search(connection, "x");
-  expect(paths()).toEqual(["/token", "/mcp", "/token", "/mcp"]);
+test("searching reuses the access until it runs out", async () => {
+  const { gmail, login } = openGmail(() => ({ body: { resultSizeEstimate: 0 } }));
+  const paths = () => received.splice(0).map((r) => r.path.split("?")[0]);
+  const search = "/users/me/threads";
 
-  secret = null;
+  expect(await gmail.search(connection, "x")).toEqual([]);
+  await gmail.search(connection, "x");
+  expect(paths()).toEqual(["/token", search, search]);
+
+  login.secret = "connected again";
+  login.lasts = 30;
+  await gmail.search(connection, "x");
+  await gmail.search(connection, "x");
+  expect(paths()).toEqual(["/token", search, "/token", search]);
+
+  login.secret = null;
   await expect(gmail.search(connection, "x")).rejects.toThrow(ReconnectError);
+});
+
+test("reading gives the full text and names the attachments", async () => {
+  const html = "<style>p{}</style><p>Hi\n Bo,</p><div>Total: <b>5&nbsp;€</b><br>Thanks</div>";
+  const { gmail } = openGmail(() => ({
+    body: {
+      messages: [
+        {
+          id: "m1",
+          payload: {
+            mimeType: "multipart/mixed",
+            parts: [
+              {
+                mimeType: "multipart/alternative",
+                parts: [
+                  { mimeType: "text/plain", body: { data: base64("Open the HTML version") } },
+                  { mimeType: "text/html", body: { data: base64(html) } },
+                ],
+              },
+              { mimeType: "application/pdf", filename: "invoice.pdf", body: { size: 9 } },
+              { mimeType: "text/html", filename: "page.html", body: { data: base64("no") } },
+            ],
+          },
+        },
+        { id: "m2", payload: { mimeType: "text/plain", body: { data: base64("Plain é\n") } } },
+      ],
+    },
+  }));
+  const { messages } = await gmail.read(connection, "t1");
+  expect(messages.map(({ text }) => text)).toEqual(["Hi Bo,\nTotal: 5 €\nThanks", "Plain é"]);
+  expect(messages[0]?.attachments).toEqual([
+    { filename: "invoice.pdf", mimeType: "application/pdf", size: 9 },
+    { filename: "page.html", mimeType: "text/html", size: 0 },
+  ]);
+  received = [];
+  await expect(gmail.read(connection, "../profile")).rejects.toThrow("Not a conversation");
+  expect(received).toEqual([]);
+});
+
+test("Gmail being busy is waited out, but other failures are not", async () => {
+  const refuse = (reason: string) => ({
+    status: 403,
+    headers: { "retry-after": "0.01" },
+    body: { error: { message: reason, errors: [{ reason }] } },
+  });
+  let busy = 2;
+  const { gmail } = openGmail(() =>
+    busy-- > 0 ? refuse("userRateLimitExceeded") : { body: { messages: [] } },
+  );
+  expect((await gmail.read(connection, "t")).messages).toEqual([]);
+  expect(received).toHaveLength(4);
+
+  for (const reason of ["dailyLimitExceeded", "insufficientPermissions"]) {
+    received = [];
+    const { gmail } = openGmail(() => refuse(reason));
+    await expect(gmail.read(connection, "t")).rejects.toMatchObject({ message: reason });
+    expect(received).toHaveLength(2);
+  }
+
+  const redirected = openGmail(() => ({ status: 307, headers: { location: "/else" }, body: "" }));
+  received = [];
+  await expect(redirected.gmail.read(connection, "t")).rejects.toThrow();
+  expect(received).toHaveLength(2);
 });
 
 const call = () =>

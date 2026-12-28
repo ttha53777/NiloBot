@@ -42,6 +42,8 @@ later: the first versions can work through the command line or a plain message.
 - Safe storage for app logins, out of the model's reach.
 - Policy gate, simple approvals and an audit log.
 - A decision on which model providers may see private data.
+- Applications to vendors that take weeks to approve us, started early
+  ([integrations.md](integrations.md)).
 - Sign-in and a minimal way to connect an app and approve something. Not a designed product yet.
 - **Moves:** onboarding completion.
 
@@ -80,8 +82,9 @@ later: the first versions can work through the command line or a plain message.
 **Proves:** it can be trusted with routine work.
 
 - It offers to stop asking about actions the owner always approves. A switch pauses everything.
-- Many more apps, in the order customers need them. MCP and Zapier cover the ones too rare to build
-  ourselves. When a task needs an app that is not connected, NiloBot asks for it and says why.
+- Many more apps, in the order customers need them, through the vendors' own MCP servers
+  ([ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md)). When a task
+  needs an app that is not connected, NiloBot asks for it and says why.
 - **Moves:** autonomous task completion rate.
 
 ## Later, when a customer needs it

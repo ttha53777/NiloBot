@@ -2,6 +2,7 @@
 import {
   createAgentRun,
   createToolbox,
+  googleTools,
   remember,
   startDispatcher,
   websiteTools,
@@ -11,6 +12,7 @@ import { createInference, routesFromEnv } from "@nilobot/inference";
 import { createMemory } from "@nilobot/memory";
 import { createBudget } from "@nilobot/policy";
 import { startRuntime } from "@nilobot/runtime";
+import { openApps } from "./apps.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) throw new Error("DATABASE_URL is not set. See .env.example.");
@@ -19,11 +21,20 @@ const routes = routesFromEnv(process.env);
 await migrateDatabase(databaseUrl);
 const { db } = connect(databaseUrl);
 const memory = createMemory(db);
+/** Connected apps hold private data, so they need a model that keeps none of it. */
+function appTools() {
+  if (!process.env["COMPOSIO_API_KEY"]) return [];
+  if (!routes.reasoning.privateDataAllowed || !routes.fast.privateDataAllowed) {
+    console.warn("Connected apps are off: this model's host may keep prompts.");
+    return [];
+  }
+  return googleTools(openApps(db, process.env));
+}
 const agentRun = createAgentRun({
   db,
   memory,
   inference: createInference({ budget: createBudget(db), routes }),
-  toolbox: createToolbox([...websiteTools(db), remember(memory)]),
+  toolbox: createToolbox([...websiteTools(db), remember(memory), ...appTools()]),
 });
 const runtime = await startRuntime({ databaseUrl, workflows: [agentRun] });
 const dispatcher = await startDispatcher({ db, databaseUrl, runtime, agentRun });

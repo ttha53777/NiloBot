@@ -116,22 +116,40 @@ export const websiteFindings = pgTable(
   ],
 );
 
+const APPS = [
+  "gmail",
+  "google_calendar",
+  "google_drive",
+  "google_docs",
+  "google_sheets",
+  "google_business_profile",
+  "google_ads",
+  "google_analytics",
+  "google_search_console",
+  "google_maps",
+] as const;
+
 /** An app that a company has connected. Use it through @nilobot/capabilities. */
 export const connections = pgTable(
   "connections",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     companyId: companyId(),
-    app: text("app", { enum: ["gmail"] }).notNull(),
+    app: text("app", { enum: APPS }).notNull(),
     /** Which account at that app, such as an email address. */
     account: text("account").notNull(),
     /** Encrypted. Whoever can read it can open the account. */
     secret: text("secret").notNull(),
+    /** What the owner was shown and agreed to. */
+    consent: text("consent"),
     createdAt: createdAt(),
   },
   (t) => [
     unique("connections_company_app_account").on(t.companyId, t.app, t.account),
-    check("connections_app", sql`${t.app} in ('gmail')`),
+    check(
+      "connections_app",
+      sql`${t.app} in (${sql.raw(APPS.map((app) => `'${app}'`).join(", "))})`,
+    ),
   ],
 );
 

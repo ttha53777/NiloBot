@@ -13,8 +13,10 @@ export interface Connection {
 }
 
 export interface Connections {
-  /** Connecting the same account again replaces its secret. */
-  save(connection: Connection, secret: string): Promise<void>;
+  /**
+   * Connecting the same account again replaces its secret. `consent` is what the owner agreed to.
+   */
+  save(connection: Connection, secret: string, consent?: string): Promise<void>;
   list(companyId: CompanyId, app: AppName): Promise<Connection[]>;
   /** Null when it is not connected. Never show the result to a model, or log it. */
   secret(connection: Connection): Promise<string | null>;
@@ -33,14 +35,14 @@ export function createConnections(db: Db, vault: Vault): Connections {
     );
 
   return {
-    async save({ companyId, app, account }, plain) {
+    async save({ companyId, app, account }, plain, consent) {
       const secret = vault.seal(plain, context({ companyId, app, account }));
       await db
         .insert(connections)
-        .values({ companyId, app, account, secret })
+        .values({ companyId, app, account, secret, consent })
         .onConflictDoUpdate({
           target: [connections.companyId, connections.app, connections.account],
-          set: { secret },
+          set: { secret, consent },
         });
     },
     list: (companyId, app) =>
