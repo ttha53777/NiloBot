@@ -80,11 +80,12 @@ Check a website in about 2 seconds and save the results (no AI yet):
 pnpm check-website example.com
 ```
 
-Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set the three
-`HERMES_` values in `.env` first, with `HERMES_COMPANY="Olive & Ember"`. The image takes several GB of disk:
+Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set the
+`HERMES_` values in `.env` first, with `HERMES_COMPANY="Olive & Ember"` and
+`HERMES_FILES=./config/hermes/demo`. The image takes several GB of disk:
 
 ```sh
-docker compose up -d hermes
+docker compose --profile hermes up -d
 pnpm worker                   # in one terminal
 pnpm chat "Olive & Ember"     # in another; other companies use our own agent
 pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no

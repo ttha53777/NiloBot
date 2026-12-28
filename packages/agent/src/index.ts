@@ -1,6 +1,7 @@
 // @nilobot/agent: the agent loop, its tools and conversations (ADR-0007).
 // See docs/architecture.md (§3).
 export { createHermesClient, type HermesClient } from "./hermes/client.js";
+export { forgetHermesWork } from "./hermes/forget.js";
 export { startToolServer } from "./hermes/tool-server.js";
 export { createIdeas, type Idea, type Ideas } from "./ideas.js";
 export { createHermesRun, type HermesOptions } from "./hermes/run.js";
@@ -17,6 +18,7 @@ export { createAgentRun, type AgentOptions, type RunLimits } from "./loop/run.js
 export { companyFactsTool } from "./tools/company-facts.js";
 export { ideaTools } from "./tools/ideas.js";
 export { appToolNames, connectedAppTools } from "./tools/connected-apps.js";
+export { researchTool } from "./tools/research.js";
 export { remember } from "./tools/remember.js";
 export {
   createToolbox,

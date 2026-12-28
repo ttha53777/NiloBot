@@ -44,24 +44,28 @@ const ALLOWED = [
 
 type Body = Record<string, unknown>;
 
-export async function startModelServer({
-  budget,
-  route,
-  clients,
-  port,
-}: {
+export interface ModelServerOptions {
   budget: Budget;
-  route: ModelRoute;
+  /** Asked for every request, because it depends on what the company has connected by then. */
+  routeFor: (companyId: CompanyId) => Promise<ModelRoute>;
   /** The company also pays. */
   clients: ServerClient[];
   port: number;
-}): Promise<ModelServer> {
+}
+
+export async function startModelServer({
+  budget,
+  routeFor,
+  clients,
+  port,
+}: ModelServerOptions): Promise<ModelServer> {
   const refused = new Map<CompanyId, number>();
 
   const server = await startPrivateServer({
     clients,
     port,
     async handle({ companyId }, request, response) {
+      const route = await routeFor(companyId);
       if (request.method === "GET" && request.url === "/v1/models") {
         const model = { id: "nilobot", object: "model", context_length: route.contextTokens };
         return sendJson(response, 200, { object: "list", data: [model] });
@@ -71,11 +75,16 @@ export async function startModelServer({
       }
       const asked = await readJson(request);
       if (!Array.isArray(asked?.["messages"])) return sendError(response, 400, "Invalid request");
-      await complete(companyId, asked, response);
+      await complete(companyId, route, asked, response);
     },
   });
 
-  async function complete(companyId: CompanyId, asked: Body, response: ServerResponse) {
+  async function complete(
+    companyId: CompanyId,
+    route: ModelRoute,
+    asked: Body,
+    response: ServerResponse,
+  ) {
     const body = toUpstream(asked, route);
     const inputTokens = sizeOf(body);
     if (inputTokens + body.max_tokens > route.contextTokens) {

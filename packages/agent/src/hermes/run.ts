@@ -1,6 +1,11 @@
 import type { Message, ModelUsage } from "@nilobot/core";
 import type { Db } from "@nilobot/db";
-import { priceOf, type ModelRoute, type ModelServer } from "@nilobot/inference";
+import {
+  priceOf,
+  type ModelRoute,
+  type ModelServer,
+  type ModelServerOptions,
+} from "@nilobot/inference";
 import { defineWorkflow } from "@nilobot/runtime";
 import { createRunStore, readHistory } from "../loop/conversation.js";
 import { createLiveFeed, type LiveFeed } from "../loop/live.js";
@@ -11,7 +16,7 @@ export interface HermesOptions {
   db: Db;
   hermes: HermesClient;
   /** The model behind Hermes, to work out what a run cost. */
-  route: ModelRoute;
+  routeFor: ModelServerOptions["routeFor"];
   overCapSince: ModelServer["overCapSince"];
   maxMs?: number;
 }
@@ -36,7 +41,7 @@ type Outcome = { text: string; run?: HermesRun } | { text: string; failure: stri
  * workflow name (ADR-0005).
  */
 export function createHermesRun(options: HermesOptions) {
-  const { db, hermes, route, overCapSince, maxMs = DEFAULT_MAX_MS } = options;
+  const { db, hermes, routeFor, overCapSince, maxMs = DEFAULT_MAX_MS } = options;
 
   return defineWorkflow("hermes-run", async (ctx, { threadId, messageId }: AgentRunInput) => {
     const { companyId } = ctx;
@@ -82,7 +87,7 @@ export function createHermesRun(options: HermesOptions) {
         const totalMs = Date.now() - started;
         const times = { firstOutputMs: firstOutputMs || totalMs, totalMs };
         const reply = { key, content: say(outcome.text), mustEnd: false };
-        const usage = usageOf(outcome.run, route, times);
+        const usage = usageOf(outcome.run, await routeFor(companyId), times);
         return { ended: await store.saveReply(runId, { ...reply, usage }) };
       });
 
@@ -133,7 +138,8 @@ export function createHermesRun(options: HermesOptions) {
   });
 }
 
-async function waitForEnd(
+/** Waits for a run to end, and tells it to stop at the deadline. */
+export async function waitForEnd(
   hermes: HermesClient,
   runId: string,
   deadline: number,

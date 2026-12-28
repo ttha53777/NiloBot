@@ -20,6 +20,7 @@ import type { CompanyId } from "@nilobot/core";
 import { connect, migrateDatabase } from "@nilobot/db";
 import { openApps } from "./apps.js";
 import { findOrAddCompany } from "./company.js";
+import { restartOffice, usesHermes } from "./containers.js";
 import { signInHere } from "./sign-in.js";
 
 const PATIENCE_MS = 5 * 60_000;
@@ -77,6 +78,13 @@ try {
   } else {
     await (isVendorApp(app) ? connectVendor(companyId, app) : connectGoogle(companyId, app));
     console.log(`Connected ${appLabel(app)}.`);
+    if (usesHermes(company, process.env)) {
+      await restartOffice().catch(() =>
+        console.warn(
+          "Now restart Hermes yourself, so it can use it: docker compose restart office",
+        ),
+      );
+    }
   }
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

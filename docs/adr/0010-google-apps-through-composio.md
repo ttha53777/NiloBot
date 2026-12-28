@@ -32,6 +32,9 @@ for many apps and has its own Google app.
    agents to use its own MCP servers ([details](../integrations.md#google-workspace)). By that date
    we move to them, or stop reading Google apps.
 
+Since [ADR-0013](0013-ideas-and-the-first-gate.md), NiloBot can also write a Gmail draft after the owner's yes. Models
+still only get tools that read. Sending is not possible.
+
 ## What this gives up
 
 - **Google no longer enforces read-only.** Composio's Google app asks for full access, for example to

@@ -21,9 +21,10 @@ company uses different apps, so never assume a particular one. Many have no webs
 Current phase: **1 (a working agent)**, see `docs/roadmap.md`. Working so far: `core`, `db`, `runtime`, the
 spending cap in `policy`, reading public websites and connecting apps read-only, Google's through Composio (ADR-0010) and others through their vendors' MCP servers (ADR-0011), in `capabilities`, the model gateway in
 `inference`, saved facts in `memory`, and in `agent` the agent loop (ADR-0007) and the rule-based
-website check. Other packages are placeholders. We are moving the agent to Hermes, one container per
-company (ADR-0012, `docs/plans/hermes-mvp.md`). Only the company in `HERMES_COMPANY`
-uses it, with made-up data. The rest use our own loop.
+website check. Other packages are placeholders. We are moving the agent to Hermes, two containers per
+company (ADR-0012, `docs/plans/hermes-mvp.md`): an office with private data and no internet, and a researcher the
+other way around. Only the company in `HERMES_COMPANY` uses it. It saves ideas, and the owner's yes
+carries them out through the gate (ADR-0013). The rest use our own loop.
 
 ## Rules
 
@@ -35,14 +36,15 @@ uses it, with made-up data. The rest use our own loop.
 - **Agent abilities:** add a tool (`packages/agent/src/tools`) with an honest `effect`; don't
   change the loop. Give the agent work only through `postMessage`.
 - **Side effects:** every external action goes through the policy gate (`packages/policy`)
-  and writes an audit record (`packages/audit`).
+  and writes an audit record (`packages/audit`). So far that is `createGate().carryOut`, for ideas only.
   *Temporary exception until the gate exists:* reading public web pages through
   `fetchPublicUrl` or `crawlSite`, and model calls through `createInference`, which reserves money first. Nothing else.
   Reading the founder's own apps through `LinkedApps` and `VendorApps`, on their own computer, is
   also allowed (ADR-0010, ADR-0011).
-  Hermes's own browser and terminal, inside its container, are a separate exception (ADR-0012). It gets
-  no app logins and, for now, only made-up data.
-  The gate and database-enforced company isolation must land before NiloBot stores a real
+  The Hermes researcher's browser and terminal are a separate exception (ADR-0012). They reach the internet
+  only through `startPublicProxy`. Never give the office a way to the internet, the researcher private
+  data, or either one an app login.
+  A complete gate and database-enforced company isolation must land before NiloBot stores a real
   customer's private data, connects to their apps, or changes anything outside itself.
 - **Durability:** background work uses `packages/runtime` abstractions; side-effecting
   steps must be idempotent.

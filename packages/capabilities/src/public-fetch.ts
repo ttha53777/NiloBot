@@ -38,6 +38,24 @@ export function isPublicAddress(address: string): boolean {
   return ip instanceof ipaddr.IPv4 || ip.match(GLOBAL_IPV6);
 }
 
+/** Looks up a name, and fails if it leads into a private network. */
+export function guardLookup(
+  lookup: typeof dnsLookup = dnsLookup,
+  isAllowedAddress = isPublicAddress,
+): LookupFunction {
+  return (hostname, options, callback) => {
+    lookup(hostname, { ...options, all: true }, (error, addresses: LookupAddress[]) => {
+      if (error) return callback(error, []);
+      const first = addresses[0];
+      if (!first || !addresses.every(({ address }) => isAllowedAddress(address))) {
+        return callback(new PrivateAddressError(`${hostname} is not a public website`), []);
+      }
+      if (options.all) callback(null, addresses);
+      else callback(null, first.address, first.family);
+    });
+  };
+}
+
 export interface PublicRequest {
   /** HEAD asks only whether the page exists. */
   method?: "GET" | "HEAD";
@@ -63,18 +81,7 @@ export function createPublicFetch({
   maxBytes = 5_000_000,
   timeoutMs = 15_000,
 }: PublicFetchOptions = {}): PublicFetch {
-  const guardedLookup: LookupFunction = (hostname, options, callback) => {
-    lookup(hostname, { ...options, all: true }, (error, addresses: LookupAddress[]) => {
-      if (error) return callback(error, []);
-      const first = addresses[0];
-      if (!first || !addresses.every(({ address }) => isAllowedAddress(address))) {
-        return callback(new PrivateAddressError(`${hostname} is not a public website`), []);
-      }
-      if (options.all) callback(null, addresses);
-      else callback(null, first.address, first.family);
-    });
-  };
-  const dispatcher = new Agent({ connect: { lookup: guardedLookup } });
+  const dispatcher = new Agent({ connect: { lookup: guardLookup(lookup, isAllowedAddress) } });
 
   const assertAllowed = (url: URL): void => {
     if (url.protocol !== "http:" && url.protocol !== "https:") {

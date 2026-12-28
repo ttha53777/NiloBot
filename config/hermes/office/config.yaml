@@ -1,11 +1,14 @@
-# Settings Hermes cannot change itself: this file is mounted read-only and wins over its own
-# config. Everything not listed here is Hermes's default. See ADR-0012.
+# The office: the Hermes that sees the company's private data (ADR-0012). It has no internet and
+# reaches only NiloBot, at the address http://nilobot (see docker-compose.yml).
+#
+# Hermes cannot change these settings: this file is mounted read-only and wins over its own config.
+# Everything not listed here is Hermes's default.
 model:
   # NiloBot picks the real model, counts the cost and stops at the spending cap. The worker has to
   # be running.
   provider: custom
-  base_url: http://host.docker.internal:8650/v1
-  key_env: NILOBOT_MODEL_KEY
+  base_url: http://nilobot:8650/v1
+  key_env: NILOBOT_KEY
   default: nilobot
   context_length: 64000 # The least Hermes accepts. It shortens long conversations to fit.
 
@@ -14,12 +17,17 @@ model:
 platform_toolsets:
   api_server: [hermes-api-server]
 
-# What NiloBot offers: facts about the company, and ideas for its owner.
+agent:
+  # These need the internet, so here they could only fail. The researcher has them.
+  disabled_toolsets: [web, browser, x_search, image_gen, video_gen, tts]
+
+# What NiloBot offers: facts, connected apps, ideas for the owner, and the researcher.
 mcp_servers:
   nilobot:
-    url: http://host.docker.internal:8651/mcp
+    url: http://nilobot:8651/mcp
     headers:
-      Authorization: Bearer ${NILOBOT_MODEL_KEY}
+      Authorization: Bearer ${NILOBOT_KEY}
+    timeout: 480 # Research takes minutes. NiloBot stops it before this.
 
 # Hermes hides tools like ours behind a search by default, and then calls them blindly.
 tools:

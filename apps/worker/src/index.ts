@@ -39,7 +39,11 @@ const agentRun = createAgentRun({
   inference: createInference({ budget, routes }),
   toolbox: createToolbox([...websiteTools(db), remember(memory), ...appTools()]),
 });
-const hermes = await openHermes(db, budget, process.env);
+const hermes = await openHermes(db, {
+  budget,
+  privateRoute: routes.reasoning,
+  env: process.env,
+});
 // Always known to the runtime, so a run in progress can end after Hermes is switched off.
 const hermesRun = createHermesRun({ db, ...hermes });
 const runtime = await startRuntime({ databaseUrl, workflows: [agentRun, hermesRun] });
@@ -52,7 +56,8 @@ const dispatcher = await startDispatcher({
 });
 console.log(`Worker started with ${routes.reasoning.model}`);
 if (hermes.companyId) {
-  console.log(`${process.env["HERMES_COMPANY"]} uses Hermes with ${hermes.route.model}`);
+  const { model } = await hermes.routeFor(hermes.companyId);
+  console.log(`${process.env["HERMES_COMPANY"]} uses Hermes with ${model}`);
 }
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

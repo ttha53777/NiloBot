@@ -49,10 +49,19 @@ export const ideaTools = (ideas: Ideas) => [
       why: line(300).describe("Why it matters for the business, in one plain sentence"),
       action: z.discriminatedUnion("kind", [
         z.object({
-          kind: z.literal("email_draft").describe("Put a draft in the owner's mailbox"),
-          to: z.email().max(200),
+          kind: z
+            .literal("email_draft")
+            .describe(
+              "An email from the owner to someone else, kept as a draft in the owner's mailbox",
+            ),
+          to: z
+            .email()
+            .max(200)
+            .describe("Who gets the email, such as the customer. Not the owner"),
           subject: line(200),
-          body: paragraphs(5_000),
+          body: paragraphs(5_000).describe(
+            "The finished email as plain text, written as the owner",
+          ),
         }),
         z.object({
           kind: z.literal("advice").describe("Something only the owner can do"),

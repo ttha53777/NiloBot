@@ -19,14 +19,22 @@ the roadmap. It is made for one user per installation, which fits if every compa
    the action log and what reaches the owner. Hermes asks NiloBot for these.
 4. **Hermes gets no app logins.** It can never change our settings either: they are mounted
    read-only and win over its own.
-5. **Exception to the policy gate:** its browser and terminal act without passing the gate. `SOUL.md` tells it
-   not to send forms, create accounts or buy anything. That is an instruction, not a barrier.
-6. **Made-up data only, for now.** Before it sees a real app, the container with private data loses its
-   internet access and a second one does the browsing.
-7. **One fixed version.** Hermes changes daily, so we upgrade on purpose.
+5. **Two containers per company,** because emails and documents can hold instructions from strangers:
 
+   | | Sees private data | Reaches |
+   | --- | --- | --- |
+   | **Office** | Yes | Only NiloBot: its model and its tools |
+   | **Researcher** | No | Its model, and public websites through NiloBot's proxy |
+
+   Neither can reach the database, this computer, its network or the other one. The office can ask the
+   researcher one question of at most 300 characters, 20 times a day, and each question is logged.
+6. **Exception to the policy gate:** the researcher's browser and terminal act on the internet without passing
+   the gate. `SOUL.md` tells it not to send forms, create accounts or buy anything. That is an instruction,
+   not a barrier.
+7. **One fixed version.** Hermes changes daily, so we upgrade on purpose.
 8. **Hermes thinks through us.** Its model is an address on our worker, which picks the real model, counts
-   the cost and stops at the spending cap. The container has a key to that address and to nothing else.
+   the cost and stops at the spending cap. That is a paid model whose host keeps nothing. Only the made-up
+   restaurant uses a free one.
 9. **A conversation belongs to one engine.** The company named in `HERMES_COMPANY` uses Hermes. Every
    other company keeps our own loop.
 
@@ -40,5 +48,8 @@ None. The owner talks to NiloBot and never sees Hermes.
 - Every company needs its own container, which costs memory and work to run.
 - A run that is cut off does not continue by itself, unlike our own loop. The owner is told, because
   part of the work may already be done.
-- Hermes keeps its own copy of each conversation. Forgetting one means deleting it there too.
+- Hermes keeps its own copy of what it saw. So disconnecting any app deletes both containers' data, and
+  all conversations and ideas of that company. Saved facts stay.
+- A tricked office can still leak a little through its questions to the researcher. The limits narrow that,
+  and the log shows it.
 - To go back, our loop is still there: conversations, facts and app connections stay in our database.

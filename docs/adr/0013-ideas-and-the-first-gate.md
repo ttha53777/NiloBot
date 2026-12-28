@@ -18,8 +18,9 @@ try to trick them. So what happens after a yes must not depend on a model.
 4. **At most once.** The start is recorded before the action. If we crash halfway, the owner is asked to
    check, and it is not repeated.
 5. **The same topic never comes back,** whatever the owner answered. At most five ideas wait at a time.
-6. **The action log holds no content from apps,** only what kind of action and when. The idea holds the text, and is
-   deleted when an app is disconnected.
+6. **The action log holds no content from apps,** only what kind of action and when. The one exception is the text of
+   questions to the researcher (ADR-0012), because it leaves the company. It is blanked, and ideas are deleted,
+   when an app is disconnected.
 7. `audit` may now depend on `db`, because it has to store the log.
 
 There are two kinds of action so far: an email draft, and advice for the owner to act on.

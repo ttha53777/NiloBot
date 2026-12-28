@@ -1,8 +1,8 @@
 // The Google apps a company can connect through Composio (ADR-0010).
 //
 // Composio's Google sign-in asks for more than we use. `googleAllows` says what the owner really
-// hands over, and `tools` is all that NiloBot can do with it. Only tools that change nothing
-// belong here until the policy gate exists.
+// hands over, and `tools` is all that a model can do with it, so only tools that change nothing
+// belong there. Writing a draft is separate, because it needs the owner's yes (ADR-0013).
 
 export interface GoogleApp {
   /** What the owner calls it. */
@@ -25,7 +25,8 @@ export const googleApps = app({
     toolkit: "gmail",
     version: "20261216_01",
     googleAllows: "read, write, send and permanently delete all your email, and see your contacts",
-    niloBotDoes: "search and read email",
+    niloBotDoes:
+      "search and read email, and write drafts that you said yes to. It never sends email",
     tools: ["GMAIL_FETCH_EMAILS", "GMAIL_FETCH_MESSAGE_BY_THREAD_ID"],
   },
   google_calendar: {

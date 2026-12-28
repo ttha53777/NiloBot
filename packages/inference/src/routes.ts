@@ -49,13 +49,13 @@ export function routesFromEnv(env: NodeJS.ProcessEnv): ModelRoutes {
 /** Hermes refuses to work with less. */
 const HERMES_CONTEXT = 64_000;
 
-/** The model behind Hermes (ADR-0012). It is separate, because Hermes only sees made-up data now. */
+/** The free model, for a Hermes with made-up data only (ADR-0012). */
 export function hermesRoute(env: NodeJS.ProcessEnv): ModelRoute {
   const local = localRoute(env);
   if (local && local.contextTokens < HERMES_CONTEXT) {
     throw new Error(`Hermes needs a model with LOCAL_CONTEXT_TOKENS of at least ${HERMES_CONTEXT}`);
   }
-  // Free, but the host may keep prompts. Switch to a paid one before Hermes sees a real app.
+  // The host may keep prompts, so a real company never gets this one.
   // Free models are often busy, so OpenRouter tries these in order.
   const models = ["z-ai/glm-5.3:free", "google/gemma-4-31b-it:free", "recursive/flint-v1.1:free"];
   const free = { model: models[0]!, contextTokens: 200_000, extraBody: { models } };

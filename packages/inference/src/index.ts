@@ -18,5 +18,5 @@ export {
   type ModelRoutes,
   type TaskClass,
 } from "./gateway.js";
-export { startModelServer, type ModelServer } from "./model-server.js";
+export { startModelServer, type ModelServer, type ModelServerOptions } from "./model-server.js";
 export { hermesRoute, routesFromEnv } from "./routes.js";

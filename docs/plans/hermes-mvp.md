@@ -1,7 +1,7 @@
 # Plan: MVP on Hermes Agent
 
-Status: **In progress**, 2026-12-28. Steps 1 and 2 work: Hermes answers `pnpm chat` about
-the made-up restaurant.
+Status: **In progress**, 2026-12-28. Steps 1 to 3 work on the made-up restaurant, without the parts marked
+"Later". Step 4 is built, and waits for the founder to connect real apps.
 
 ## Goal
 
@@ -91,17 +91,20 @@ internet access it could be tricked into sending that data out. So one company g
 | **Office** | Yes | None. Reaches only NiloBot | Terminal, files, code, memory, skills, our app tools |
 | **Researcher** | No | Open | Web search, browser, terminal, files |
 
-- [ ] Run the worker in Docker too. The office container's network has no way out, so it cannot reach a
-      worker running directly on the Mac.
-- [ ] `research` tool: the office asks a question and NiloBot passes it to the researcher. Questions are
+- [x] The office's network has no way out except a small "door" (a relay) to the worker's model and tools. The
+      worker still runs directly on the Mac. The researcher has a door of its own, to its model and to a
+      proxy that only connects to public websites. Before this, Hermes could reach our database.
+- [x] `research` tool: the office asks a question and NiloBot passes it to the researcher. Questions are
       short, limited in number and logged. This narrows the leak but does not close it.
-- [ ] Offer our existing app readers through the tool server, only for connected apps. The `open_task`
+- [x] Offer our existing app readers through the tool server, only for connected apps. The `open_task`
       step goes away.
-- [ ] Switch to the paid model whose host keeps nothing. Refuse app tools on any other model.
-- [ ] Connect Calendly or Notion first, then Gmail.
-- [ ] Add "create Gmail draft" as the first real action.
-- [ ] Disconnecting an app also deletes both containers' sessions, memory and files, because app data may
-      be in them. Our saved facts stay.
+- [x] Use the paid model whose host keeps nothing for every real company. Only the made-up restaurant keeps
+      the free one. Never offer app tools on a model that may keep them.
+- [ ] Connect Calendly or Notion first, then Gmail. Only the founder can sign in.
+- [x] Add "create Gmail draft" as the first real action. Who connected Gmail before has to connect it again,
+      because they agreed to reading only.
+- [x] Disconnecting an app also deletes both containers' data and the company's conversations and ideas,
+      because app data may be in them. Our saved facts stay.
 
 **Done when** one real idea becomes one real draft, after a yes.
 
