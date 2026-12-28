@@ -43,15 +43,16 @@ system exposes to the business owner. The rule is in [principles.md](principles.
 
 Built around three surfaces, not a dashboard of settings:
 
-- **Onboarding**: connect apps → goals → boundaries → working. One app is enough to start, and
-  whichever it is, the AI learns the company from it. Goals and boundaries are optional and
-  pre-filled.
+- **Onboarding**: connect an app → working. Whichever app it is, the AI learns the company from
+  it and starts looking for ways to help. Goals are optional and come up in conversation. Boundaries
+  start with safe defaults.
 - **Work feed**: a short, ranked list of *Done*, *In progress* and *Proposed* items, each
   with its business result.
 - **Conversation**: natural-language requests and questions, with the full business context.
 
 Approvals and questions go out over the owner's preferred channel (web push, email, SMS,
-Slack) and can be answered with one tap.
+Slack) and can be answered with one tap. What goes out, and when, is one decision made in one place:
+[the attention budget](principles.md#the-attention-budget).
 
 **Owner-facing surface:** this is the product. Keep it small.
 

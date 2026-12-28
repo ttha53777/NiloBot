@@ -16,6 +16,10 @@ on it, and the current phase needs it.
 - Give the agent only the tools that matter for the request.
 - Design shared connector code after the second app, not before the first.
 
+**The idea to prove.** NiloBot is always looking for ways to help. It suggests, the owner gives the
+go-ahead, and it does the work, without ever overwhelming them ([vision.md](vision.md)). Screens come
+later: the first versions can work through the command line or a plain message.
+
 ## Phase 0: Foundations (done)
 
 - Repository, docs, architecture, checks and CI.
@@ -38,28 +42,34 @@ on it, and the current phase needs it.
 - Safe storage for app logins, out of the model's reach.
 - Policy gate, simple approvals and an audit log.
 - A decision on which model providers may see private data.
-- Sign-in and a minimal place to connect apps, chat and approve.
+- Sign-in and a minimal way to connect an app and approve something. Not a designed product yet.
 - **Moves:** onboarding completion.
 
-## Phase 3: Understands the business
+## Phase 3: Finds ways to help
 
-**Proves:** NiloBot sees what no single app shows. For example, an invoice is late because the
-customer's complaint went unanswered.
+**Proves:** without being asked, NiloBot brings ideas that owners find worth their time.
 
 - Two apps to start, read-only, chosen by what the first customers rely on. Email and accounting
   (such as QuickBooks) are likely, because together they show what is happening and what it costs.
-- A short, current picture of the business: customers, money, work in progress and goals. Every part
+- A short, current picture of the business: customers, money and work in progress. Every part
   links to its source, and the owner can correct it.
 - Facts can be replaced and removed, not only added.
-- Work items: what NiloBot noticed, why it matters, the evidence and what it suggests.
-- A regular review that finds work without being asked.
-- **Moves:** time to first value, approval acceptance rate.
+- A review that runs by itself and looks for problems, repetitive work and missed chances, also across
+  apps: an invoice is late because the customer's complaint went unanswered.
+- Ideas: what it noticed, the evidence, why it matters and what it would do.
+- One place that decides whether to speak now, wait for the next summary or stay quiet, and learns
+  from what the owner acts on, ignores and declines
+  ([the attention budget](principles.md#the-attention-budget)).
+- Tested on real inboxes and books, with permission: did it catch what mattered, and stay quiet about
+  the rest?
+- **Moves:** time to first value, ideas worth the owner's time.
 
 ## Phase 4: Acts with approval
 
 **Proves:** owners let it do the work.
 
 - NiloBot prepares the action and the owner approves with one tap. Email replies come first.
+- Repetitive work it noticed becomes an automation. It starts with drafts to approve.
 - It follows up, measures the result and learns from what was declined.
 - With two apps working, design the shared connector: what every app must provide to be added
   quickly. Prove it by adding a third.

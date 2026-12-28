@@ -16,12 +16,13 @@ come the safety basics, then the apps a business runs on.
 Observe → Identify opportunities → Prioritize → Plan → Execute → Evaluate → Improve
 ```
 
-Onboarding for the owner:
+For the owner:
 
-1. Connect the apps you already use (one-click sign-in). One is enough to start.
-2. Describe your goals in plain language.
-3. Set spending and autonomy limits (defaults included).
-4. Let it work.
+1. Connect an app you already use (one-click sign-in).
+2. NiloBot looks for ways to help and brings a few good ideas. It stays quiet about the rest.
+3. Say yes, and it does the work.
+
+Goals, limits and conversation are there when you want them, with safe defaults until then.
 
 ## Docs
 

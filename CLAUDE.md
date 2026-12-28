@@ -12,6 +12,9 @@ design decisions:
 - `docs/architecture.md`: layers and the repository map
 - `docs/adr/`: decisions already made
 
+NiloBot is always looking for ways to help. It suggests, the owner gives the go-ahead, and it does
+the work. It must never overwhelm the owner: see the attention budget in `docs/principles.md`.
+
 The product connects to whatever a company runs on, understands the business and acts on it. Every
 company uses different apps, so never assume a particular one. Many have no website.
 
