@@ -7,8 +7,8 @@ an internal dashboard. Every feature proposal should name which metric it moves.
 
 | Metric | Definition | Direction | Early target |
 | --- | --- | --- | --- |
-| **Time to first value (TTFV)** | Time from entering a website to the first useful deliverable (an audit finding, a fixed issue, a drafted campaign) the owner views or approves | ↓ | < 10 min |
-| **Onboarding completion rate** | Share of sign-ups that finish all 5 onboarding steps | ↑ | > 70% |
+| **Time to first value (TTFV)** | Time from connecting the first app to the first useful deliverable (a finding, a drafted reply, a fixed issue) the owner views or approves | ↓ | < 10 min |
+| **Onboarding completion rate** | Share of sign-ups that finish all 4 onboarding steps | ↑ | > 70% |
 | **Manual interventions per task** | Average number of times a person had to act (approve, answer, fix, re-auth) per finished task | ↓ | < 0.5 |
 | **Autonomous task completion rate** | Share of started tasks that reach a successful outcome with no human action beyond policy-required approvals | ↑ | > 80% |
 

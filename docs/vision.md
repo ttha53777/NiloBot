@@ -31,10 +31,12 @@ An AI that behaves like a capable new hire, not like software you configure:
 
 ### Example work it should find and do
 
-- Audit the company website and fix SEO problems.
+- Connect the dots between apps: an invoice is late because the customer's complaint went
+  unanswered, so answer the complaint instead of sending a reminder.
 - Research competitors and turn the findings into a marketing strategy.
 - Spot revenue opportunities (stale leads, upsell candidates, pricing gaps) and
   operational waste (manual steps, duplicated tools, slow response times).
+- Audit the website, if there is one, and fix problems.
 - Plan and run marketing campaigns and content calendars.
 - Set up SMS bots, customer support agents and automated phone lines.
 - Build and maintain automations across Zapier, MCP servers and external APIs.
@@ -48,7 +50,7 @@ Observe → Identify opportunities → Prioritize → Plan → Execute → Evalu
    └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-1. **Observe**: read connected apps, the website, the market and past results.
+1. **Observe**: read connected apps, public sources, the market and past results.
 2. **Identify opportunities**: turn observations into candidate work tied to a goal.
 3. **Prioritize**: rank by expected business impact, confidence, cost and risk.
 4. **Plan**: break the chosen work into steps and pick tools for each.
@@ -61,16 +63,19 @@ whether or not anyone is logged in.
 
 ## The owner's experience
 
-Onboarding takes five steps and should finish in minutes:
+Onboarding takes four steps and should finish in minutes:
 
-1. **Enter your website.** We learn the company, industry, offering and audience from it.
-2. **Connect your apps.** One-click sign-in (Google, Shopify, HubSpot, Stripe, and so on).
-   We suggest which ones are worth connecting based on what we learned in step 1.
-3. **Describe your goals in plain words.** "Get more bookings in the slow season," "Stop
+1. **Connect the apps you already use.** One-click sign-in to email, accounting, documents,
+   scheduling, sales, payments or whatever else runs the business. One app is enough to start.
+   NiloBot learns the company from it and suggests what else is worth connecting, and why.
+2. **Describe your goals in plain words.** "Get more bookings in the slow season," "Stop
    missing calls."
-4. **Set your boundaries.** How much it may spend, and how much it may do without asking.
+3. **Set your boundaries.** How much it may spend, and how much it may do without asking.
    Sensible defaults are already chosen.
-5. **Let it work.** The first useful results show up during or right after onboarding.
+4. **Let it work.** The first useful results show up during or right after onboarding.
+
+Every business runs on different tools, so no single app is required. Many have no website. If there
+is one, NiloBot can read it as one more source.
 
 From then on the owner:
 
