@@ -17,7 +17,9 @@ puts [ADR-0002](0002-provider-independent-inference.md) into practice on top of
 - `packages/inference` speaks the Chat Completions API over plain HTTP, without a vendor SDK.
   OpenRouter, Ollama, vLLM and others all offer it, so moving to another one is configuration.
 - Hosted models come through OpenRouter for now: one key for many models, and the actual cost in
-  every reply. We allow only hosts that neither collect nor keep prompts, and set a maximum price.
+  every reply. Hosts may never train on prompts, and every route has a maximum price.
+- While there is only public and test data, we use a free model whose host may keep prompts. The
+  default for every other hosted model is a host that keeps nothing.
 - `packages/inference/src/routes.ts` is the only place that names models.
 - Each attempt reserves its maximum cost under its own key. If it may have been charged and we
   cannot tell, the reservation keeps counting.
@@ -58,9 +60,11 @@ No new settings and nothing to decide. At the spending limit, NiloBot says so an
 ## Consequences
 
 - New abilities are new tools. The loop does not change for them.
-- Prompts pass through OpenRouter and a model host. **Revisit before real customers' private data.**
+- Prompts pass through OpenRouter and a model host. **Before real customers'
+  private data, leave the free model and revisit this.**
 - The model decides whether a fact came from the owner or from research. That is a hint, and must
-  never count as permission.
+  never count as permission. In a first live test, a free model credited the owner with something
+  they never said.
 - Cancelling a run directly in the runtime would leave its conversation marked as busy. A "stop"
   button has to end the run in our tables too.
 - Postgres notifications and the single worker are fine for early use. Revisit both when we need

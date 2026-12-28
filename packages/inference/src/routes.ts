@@ -5,6 +5,7 @@ import type { ModelRoutes } from "./gateway.js";
 function openRouter(
   apiKey: string,
   { model, contextTokens, maxPrice, extraBody }: Omit<ModelRoute, "baseUrl" | "apiKey">,
+  { hostMayKeepPrompts = false } = {},
 ): ModelRoute {
   return {
     baseUrl: "https://openrouter.ai/api/v1",
@@ -17,7 +18,7 @@ function openRouter(
       provider: {
         // The defaults allow hosts that keep prompts, and hosts that ignore settings.
         data_collection: "deny",
-        zdr: true,
+        ...(!hostMayKeepPrompts && { zdr: true }),
         require_parameters: true,
         max_price: { prompt: maxPrice.input, completion: maxPrice.output },
       },
@@ -47,20 +48,20 @@ export function routesFromEnv(env: NodeJS.ProcessEnv): ModelRoutes {
 
   const apiKey = env["OPENROUTER_API_KEY"];
   if (!apiKey) throw new Error("Set OPENROUTER_API_KEY or LOCAL_MODEL. See .env.example.");
-  return {
-    reasoning: openRouter(apiKey, {
-      model: "anthropic/claude-sonnet-5.6",
+  // Free for now: 50 requests a day, or 1,000 once the account has bought 10 credits.
+  //
+  // FOR PUBLIC AND TEST DATA ONLY. The host may not train on prompts, but may keep them. Free
+  // hosts that keep nothing were always busy. Before private data, use a paid model and remove
+  // `hostMayKeepPrompts`. Claude caches a conversation only with this in `extraBody`:
+  // { cache_control: { type: "ephemeral" } }
+  const free = openRouter(
+    apiKey,
+    {
+      model: "recursive/flint-v1.1:free",
       contextTokens: 200_000,
-      // List price is $2 and $10. Writing to the cache costs a quarter more.
-      maxPrice: { input: 2.5, output: 12.5 },
-      // Claude caches the repeated start of a conversation only when asked to.
-      extraBody: { cache_control: { type: "ephemeral" } },
-    }),
-    // Open weights, so the same model can run locally later.
-    fast: openRouter(apiKey, {
-      model: "qwen/qwen4-35b-a3b",
-      contextTokens: 128_000,
-      maxPrice: { input: 0.1, output: 0.5 },
-    }),
-  };
+      maxPrice: { input: 0, output: 0 },
+    },
+    { hostMayKeepPrompts: true },
+  );
+  return { reasoning: free, fast: free };
 }

@@ -211,3 +211,9 @@ it("keeps everything on this machine when a local model is set", () => {
   expect(() => routesFromEnv({ LOCAL_MODEL: "qwen" })).toThrow("LOCAL_CONTEXT_TOKENS");
   expect(() => routesFromEnv({})).toThrow("OPENROUTER_API_KEY");
 });
+
+it("never lets a hosted model's provider train on prompts", () => {
+  for (const { extraBody } of Object.values(routesFromEnv({ OPENROUTER_API_KEY: "key" }))) {
+    expect(extraBody).toMatchObject({ provider: { data_collection: "deny" } });
+  }
+});
