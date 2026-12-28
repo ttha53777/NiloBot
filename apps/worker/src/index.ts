@@ -1,22 +1,45 @@
-// @nilobot/worker: runs background work. The intelligence loop will be added here as workflows.
-import { migrateDatabase } from "@nilobot/db";
+// @nilobot/worker: does NiloBot's work in the background. Run only one at a time (ADR-0005).
+import {
+  createAgentRun,
+  createToolbox,
+  remember,
+  startDispatcher,
+  websiteTools,
+} from "@nilobot/agent";
+import { connect, migrateDatabase } from "@nilobot/db";
+import { createInference, routesFromEnv } from "@nilobot/inference";
+import { createMemory } from "@nilobot/memory";
+import { createBudget } from "@nilobot/policy";
 import { startRuntime } from "@nilobot/runtime";
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) throw new Error("DATABASE_URL is not set. See .env.example.");
+const routes = routesFromEnv(process.env);
 
 await migrateDatabase(databaseUrl);
-const runtime = await startRuntime({ databaseUrl, workflows: [] });
-console.log("Worker started");
+const { db } = connect(databaseUrl);
+const memory = createMemory(db);
+const agentRun = createAgentRun({
+  db,
+  memory,
+  inference: createInference({ budget: createBudget(db), routes }),
+  toolbox: createToolbox([...websiteTools(db), remember(memory)]),
+});
+const runtime = await startRuntime({ databaseUrl, workflows: [agentRun] });
+const dispatcher = await startDispatcher({ db, databaseUrl, runtime, agentRun });
+console.log(`Worker started with ${routes.reasoning.model}`);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    runtime.stop().then(
-      () => process.exit(0),
-      (error: unknown) => {
-        console.error("Worker did not stop cleanly:", error);
-        process.exit(1);
-      },
-    );
+    dispatcher
+      .stop()
+      .then(() => runtime.stop())
+      .then(
+        () => process.exit(0),
+        (error: unknown) => {
+          console.error("Worker did not stop cleanly:", error);
+          process.exit(1);
+        },
+      );
   });
 }

@@ -12,7 +12,8 @@
   "scripts": {
     "build": "tsc -b",
     "start": "node --env-file-if-exists=../../.env dist/index.js",
-    "check-website": "node --env-file-if-exists=../../.env dist/check-website.js"
+    "check-website": "node --env-file-if-exists=../../.env dist/check-website.js",
+    "chat": "node --env-file-if-exists=../../.env dist/chat.js"
   },
   "dependencies": {
     "@nilobot/agent": "workspace:*",

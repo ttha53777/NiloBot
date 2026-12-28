@@ -13,3 +13,5 @@ export function parseCompanyId(value: string): CompanyId {
   if (!UUID.test(id)) throw new Error("Invalid company ID");
   return id as CompanyId;
 }
+
+export * from "./messages.js";

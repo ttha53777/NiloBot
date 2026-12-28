@@ -1,0 +1,111 @@
+import type { CompanyId, ToolCall } from "@nilobot/core";
+import type { ToolSpec } from "@nilobot/inference";
+import { z } from "zod";
+
+/**
+ * What using a tool does:
+ * - `read` changes nothing, so several can run at the same time.
+ * - `internal` changes only NiloBot's own records.
+ * - `external` changes something outside NiloBot, such as sending an email.
+ */
+export type ToolEffect = "read" | "internal" | "external";
+
+export interface ToolContext {
+  companyId: CompanyId;
+  /** The same if the call runs again after a crash. */
+  idempotencyKey: string;
+  /** Aborts when the tool runs out of time or the run is cancelled. */
+  signal: AbortSignal;
+}
+
+export interface Tool<Input = unknown> {
+  name: string;
+  /** Tells the model what it does and when to use it. */
+  description: string;
+  input: z.ZodType<Input>;
+  effect: ToolEffect;
+  /** What the owner sees while it runs, such as "Reading your website". */
+  activity: string;
+  /** Default 30 seconds. */
+  timeoutMs?: number;
+  /** The result goes to the model as JSON, or as it is when it is text. */
+  run(input: Input, context: ToolContext): Promise<unknown>;
+}
+
+/** A problem the model can do something about. Only these messages reach the model. */
+export class ToolError extends Error {
+  override name = "ToolError";
+}
+
+/** Checks the types of one tool, then forgets them so different tools fit in one list. */
+export const defineTool = <Input>(tool: Tool<Input>): Tool => tool;
+
+export interface Toolbox {
+  specs: ToolSpec[];
+  /** Null for a name the model made up. */
+  find(name: string): Tool | null;
+  /** Never throws because of the tool or the model: what went wrong is told to the model. */
+  call(call: ToolCall, context: ToolContext): Promise<string>;
+}
+
+const DEFAULT_TIMEOUT_MS = 30_000;
+/** About 7,000 tokens. */
+const MAX_RESULT = 24_000;
+
+/** Every tool call goes through here, so this is where the policy gate and audit log belong. */
+export function createToolbox(tools: Tool[]): Toolbox {
+  const byName = new Map<string, Tool>();
+  for (const tool of tools) {
+    if (byName.has(tool.name)) throw new Error(`Duplicate tool: ${tool.name}`);
+    if (tool.effect === "external") {
+      throw new Error(
+        `${tool.name} changes something outside NiloBot, which needs the policy gate`,
+      );
+    }
+    byName.set(tool.name, tool);
+  }
+  const find = (name: string) => byName.get(name) ?? null;
+
+  return {
+    specs: tools.map(({ name, description, input }) => {
+      return { name, description, parameters: z.toJSONSchema(input, { io: "input" }) };
+    }),
+    find,
+    async call({ name, arguments: json }, context) {
+      const tool = find(name);
+      if (!tool) return `Error: there is no tool called ${name}.`;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(json || "{}");
+      } catch {
+        return "Error: the input was not valid JSON. Try again.";
+      }
+      const input = tool.input.safeParse(parsed);
+      if (!input.success) return `Error: wrong input. ${z.prettifyError(input.error)}`;
+
+      const timeout = AbortSignal.timeout(tool.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+      const signal = AbortSignal.any([timeout, context.signal]);
+      try {
+        const result = await orAbort(tool.run(input.data, { ...context, signal }), signal);
+        return shorten(typeof result === "string" ? result : JSON.stringify(result ?? "Done"));
+      } catch (error) {
+        context.signal.throwIfAborted(); // Cancelled, so nobody needs an answer.
+        if (error instanceof ToolError) return `Error: ${error.message}`;
+        if (timeout.aborted) return "Error: this took too long.";
+        console.error(`Tool ${name} failed:`, error);
+        return "Error: this failed unexpectedly.";
+      }
+    },
+  };
+}
+
+/** Stops waiting even if the tool ignores its signal. */
+function orAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason as Error), { once: true });
+    work.then(resolve, reject);
+  });
+}
+
+const shorten = (text: string) =>
+  text.length > MAX_RESULT ? `${text.slice(0, MAX_RESULT)}\n[The rest was cut off]` : text;

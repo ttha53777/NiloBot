@@ -11,6 +11,9 @@
       "path": "../core"
     },
     {
+      "path": "../db"
+    },
+    {
       "path": "../inference"
     }
   ]

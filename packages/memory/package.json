@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@nilobot/core": "workspace:*",
-    "@nilobot/inference": "workspace:*"
+    "@nilobot/db": "workspace:*",
+    "@nilobot/inference": "workspace:*",
+    "drizzle-orm": "^0.45.4"
   }
 }

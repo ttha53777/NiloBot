@@ -12,7 +12,7 @@ let companyId: CompanyId;
 const addCompany = async (monthlySpendCapMicros: number): Promise<CompanyId> => {
   const [company] = await database.db
     .insert(companies)
-    .values({ websiteUrl: "https://example.com", monthlySpendCapMicros })
+    .values({ name: "Shop", websiteUrl: "https://example.com", monthlySpendCapMicros })
     .returning();
   return company!.id;
 };

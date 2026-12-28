@@ -1,4 +1,19 @@
-// @nilobot/agent: the intelligence loop. Only the website check exists so far.
+// @nilobot/agent: the agent loop, its tools and conversations (ADR-0007).
 // See docs/architecture.md (§3).
+export { postMessage, readHistory, startThread, type ThreadRef } from "./loop/conversation.js";
+export { startDispatcher } from "./loop/dispatch.js";
+export { followThread, type LiveEvent } from "./loop/live.js";
+export { createAgentRun, type AgentOptions, type RunLimits } from "./loop/run.js";
+export { remember } from "./tools/remember.js";
+export {
+  createToolbox,
+  defineTool,
+  ToolError,
+  type Tool,
+  type Toolbox,
+  type ToolContext,
+  type ToolEffect,
+} from "./tools/tool.js";
+export { websiteTools } from "./tools/website.js";
 export { checkWebsite, type WebsiteReport } from "./website/check-website.js";
 export { findProblems, type Finding, type Severity } from "./website/find-problems.js";

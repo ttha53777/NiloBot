@@ -1,4 +1,4 @@
-import type { CompanyId } from "@nilobot/core";
+import type { CompanyId, Message, ModelUsage } from "@nilobot/core";
 import { sql } from "drizzle-orm";
 import {
   bigint,
@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -26,7 +27,9 @@ export const companies = pgTable(
   "companies",
   {
     id: uuid("id").$type<CompanyId>().primaryKey().defaultRandom(),
-    websiteUrl: text("website_url").notNull(),
+    name: text("name").notNull(),
+    /** One source among many. Not every company has a website. */
+    websiteUrl: text("website_url"),
     /** Millionths of a US dollar. The default is $20. */
     monthlySpendCapMicros: bigint("monthly_spend_cap_micros", { mode: "number" })
       .notNull()
@@ -110,5 +113,89 @@ export const websiteFindings = pgTable(
   (t) => [
     unique("website_findings_check_rank").on(t.checkId, t.rank),
     check("website_findings_severity", sql`${t.severity} in ('high', 'medium', 'low')`),
+  ],
+);
+
+/** One conversation between a company and the agent. */
+export const agentThreads = pgTable(
+  "agent_threads",
+  { id: uuid("id").primaryKey().defaultRandom(), companyId: companyId(), createdAt: createdAt() },
+  (t) => [index("agent_threads_company_created").on(t.companyId, t.createdAt)],
+);
+
+const threadId = () =>
+  uuid("thread_id")
+    .notNull()
+    .references(() => agentThreads.id, { onDelete: "cascade" });
+
+/** One stretch of work by the agent: from picking up a message to answering it. */
+export const agentRuns = pgTable(
+  "agent_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    threadId: threadId(),
+    status: text("status", { enum: ["running", "done", "failed"] })
+      .notNull()
+      .default("running"),
+    /** Why it failed. For us, not for the owner. */
+    failure: text("failure"),
+    costMicros: bigint("cost_micros", { mode: "number" }).notNull().default(0),
+    createdAt: createdAt(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("agent_runs_company_created").on(t.companyId, t.createdAt),
+    uniqueIndex("agent_runs_one_running_per_thread")
+      .on(t.threadId)
+      .where(sql`${t.status} = 'running'`),
+    check("agent_runs_status", sql`${t.status} in ('running', 'done', 'failed')`),
+  ],
+);
+
+/**
+ * Everything said in a conversation, including tool calls and results. Owner messages arrive
+ * without a position. A run gives them one when it reads them, so a message sent while tools
+ * are running never lands between a tool call and its result.
+ */
+export const agentMessages = pgTable(
+  "agent_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    threadId: threadId(),
+    /** The run that read or wrote it. */
+    runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "cascade" }),
+    arrival: bigint("arrival", { mode: "number" }).generatedAlwaysAsIdentity(),
+    position: integer("position"),
+    /** Saving the same key again has no effect. */
+    key: text("key").notNull(),
+    content: jsonb("content").$type<Message>().notNull(),
+    /** What it took to write. Only on replies from a model. */
+    usage: jsonb("usage").$type<ModelUsage>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("agent_messages_thread_key").on(t.threadId, t.key),
+    unique("agent_messages_thread_position").on(t.threadId, t.position),
+    index("agent_messages_waiting")
+      .on(t.threadId, t.arrival)
+      .where(sql`${t.position} is null`),
+  ],
+);
+
+/** What we know about a company. Read by the agent in every conversation. */
+export const companyFacts = pgTable(
+  "company_facts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    fact: text("fact").notNull(),
+    source: text("source", { enum: ["owner", "research"] }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("company_facts_company_fact").on(t.companyId, t.fact),
+    check("company_facts_source", sql`${t.source} in ('owner', 'research')`),
   ],
 );

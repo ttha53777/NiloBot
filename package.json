@@ -16,6 +16,7 @@
     "format:check": "prettier --check .",
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test",
     "worker": "tsc -b && pnpm --filter @nilobot/worker start",
+    "chat": "tsc -b && pnpm --silent --filter @nilobot/worker chat",
     "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website"
   },
   "devDependencies": {

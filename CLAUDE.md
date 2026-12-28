@@ -12,9 +12,13 @@ design decisions:
 - `docs/architecture.md`: layers and the repository map
 - `docs/adr/`: decisions already made
 
-Current phase: **1 (website in, insights out)**. Working so far: `core`, `db`, `runtime`, the
-spending cap in `policy`, reading public websites in `capabilities`, and the rule-based website
-check in `agent`. Other packages are placeholders.
+The product connects to whatever a company runs on, understands the business and acts on it. Every
+company uses different apps, so never assume a particular one. Many have no website.
+
+Current phase: **1 (a working agent)**, see `docs/roadmap.md`. Working so far: `core`, `db`, `runtime`, the
+spending cap in `policy`, reading public websites in `capabilities`, the model gateway in
+`inference`, saved facts in `memory`, and in `agent` the agent loop (ADR-0007) and the rule-based
+website check. Other packages are placeholders.
 
 ## Rules
 
@@ -23,10 +27,12 @@ check in `agent`. Other packages are placeholders.
   MCP, APIs, model names, prompts or workflows.
 - **Inference:** only `packages/inference` may import model vendor SDKs. Callers request
   a task class (`reasoning`, `fast`, `embedding`, ...), never a model name.
+- **Agent abilities:** add a tool (`packages/agent/src/tools`) with an honest `effect`; don't
+  change the loop. Give the agent work only through `postMessage`.
 - **Side effects:** every external action goes through the policy gate (`packages/policy`)
   and writes an audit record (`packages/audit`).
   *Temporary exception until the gate exists:* reading public web pages through
-  `fetchPublicUrl` or `crawlSite`, and model calls that reserve money first with `createBudget`. Nothing else.
+  `fetchPublicUrl` or `crawlSite`, and model calls through `createInference`, which reserves money first. Nothing else.
   The gate and database-enforced company isolation must land before NiloBot stores a real
   customer's private data, connects to their apps, or changes anything outside itself.
 - **Durability:** background work uses `packages/runtime` abstractions; side-effecting

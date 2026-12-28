@@ -5,6 +5,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import * as schema from "./schema.js";
 
+export * from "./notify.js";
 export * from "./schema.js";
 
 export type Db = NodePgDatabase<typeof schema>;

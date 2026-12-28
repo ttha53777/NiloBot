@@ -43,8 +43,9 @@ system exposes to the business owner. The rule is in [principles.md](principles.
 
 Built around three surfaces, not a dashboard of settings:
 
-- **Onboarding**: website → connect apps → goals → boundaries → working. Steps 2 to 4 are
-  optional and pre-filled; the AI starts on the website alone.
+- **Onboarding**: connect apps → goals → boundaries → working. One app is enough to start, and
+  whichever it is, the AI learns the company from it. Goals and boundaries are optional and
+  pre-filled.
 - **Work feed**: a short, ranked list of *Done*, *In progress* and *Proposed* items, each
   with its business result.
 - **Conversation**: natural-language requests and questions, with the full business context.
@@ -60,7 +61,7 @@ Lasting understanding of each company, built automatically and refined over time
 
 | Store | Contents | Built from |
 | --- | --- | --- |
-| **Company profile** | Industry, offering, audience, locations, brand voice, competitors | Website crawl, connected apps, public data |
+| **Company profile** | Industry, offering, audience, locations, brand voice, competitors | Connected apps, conversations, public data |
 | **Goals & priorities** | Owner goals turned into measurable objectives | Onboarding conversation; updated from chat |
 | **Preferences** | Approval habits, tone, things to avoid, answered questions | Every interaction (never ask twice) |
 | **Knowledge** | Documents, FAQs, product catalog, policies | Connected apps, uploads, website |
@@ -76,6 +77,10 @@ of loading everything.
 correct. No schemas.
 
 ## 3. Intelligence loop
+
+**Built so far:** one agent that uses tools in a loop until a request is done
+([ADR-0007](adr/0007-agent-loop-and-model-gateway.md)). The stages below describe the target, and
+each gets its own module only when the single loop turns out to be too weak.
 
 Long-running agents built from specialized stages. Each stage is a replaceable module with
 typed inputs and outputs, so stages can be tested and evaluated separately.

@@ -105,7 +105,7 @@ it("saves the pages and ranked findings for the company", async () => {
   try {
     const [company] = await database.db
       .insert(companies)
-      .values({ websiteUrl: "shop.test" })
+      .values({ name: "Shop", websiteUrl: "shop.test" })
       .returning();
     const report = await checkWebsite(
       database.db,

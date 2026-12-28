@@ -1,9 +1,9 @@
 // Checks a website from the command line: pnpm check-website example.com
 // It runs directly instead of as background work, so it is safe while the worker is running.
 import { checkWebsite, type WebsiteReport } from "@nilobot/agent";
-import { CrawlError, siteName } from "@nilobot/capabilities";
-import { companies, connect, migrateDatabase, type Db } from "@nilobot/db";
-import { eq } from "drizzle-orm";
+import { CrawlError } from "@nilobot/capabilities";
+import { connect, migrateDatabase } from "@nilobot/db";
+import { findOrAddCompany } from "./company.js";
 
 const LIMITS: Record<WebsiteReport["limits"][number], string> = {
   "page-limit": "The site has more pages than I read.",
@@ -43,15 +43,6 @@ function print({ siteUrl, pagesRead, findings, limits }: WebsiteReport, ms: numb
   console.log();
 }
 
-/** Checking the same address again adds to the same company. */
-async function findOrAddCompany(db: Db, websiteUrl: string) {
-  const [known] = await db.select().from(companies).where(eq(companies.websiteUrl, websiteUrl));
-  if (known) return known.id;
-  const [added] = await db.insert(companies).values({ websiteUrl }).returning();
-  if (!added) throw new Error("The company was not saved");
-  return added.id;
-}
-
 const address = process.argv[2];
 const databaseUrl = process.env["DATABASE_URL"];
 if (!address) {
@@ -64,7 +55,7 @@ if (!address) {
   await migrateDatabase(databaseUrl);
   const database = connect(databaseUrl);
   try {
-    const companyId = await findOrAddCompany(database.db, siteName(address));
+    const companyId = await findOrAddCompany(database.db, address);
     const started = performance.now();
     const report = await checkWebsite(database.db, { companyId, address });
     print(report, performance.now() - started);
