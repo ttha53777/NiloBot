@@ -17,9 +17,12 @@ export interface Connections {
    * Connecting the same account again replaces its secret. `consent` is what the owner agreed to.
    */
   save(connection: Connection, secret: string, consent?: string): Promise<void>;
-  list(companyId: CompanyId, app: AppName): Promise<Connection[]>;
+  /** Leave out `app` for all of them. */
+  list(companyId: CompanyId, app?: AppName): Promise<Connection[]>;
   /** Null when it is not connected. Never show the result to a model, or log it. */
   secret(connection: Connection): Promise<string | null>;
+  /** Like `save`, but does nothing if it was disconnected in the meantime. */
+  renew(connection: Connection, secret: string): Promise<void>;
   remove(connection: Connection): Promise<void>;
 }
 
@@ -53,7 +56,7 @@ export function createConnections(db: Db, vault: Vault): Connections {
           account: connections.account,
         })
         .from(connections)
-        .where(and(eq(connections.companyId, companyId), eq(connections.app, app)))
+        .where(and(eq(connections.companyId, companyId), app && eq(connections.app, app)))
         .orderBy(asc(connections.createdAt)),
     async secret(connection) {
       const [row] = await db
@@ -61,6 +64,10 @@ export function createConnections(db: Db, vault: Vault): Connections {
         .from(connections)
         .where(isThis(connection));
       return row ? vault.open(row.secret, context(connection)) : null;
+    },
+    async renew(connection, plain) {
+      const secret = vault.seal(plain, context(connection));
+      await db.update(connections).set({ secret }).where(isThis(connection));
     },
     async remove(connection) {
       await db.delete(connections).where(isThis(connection));

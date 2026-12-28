@@ -2,7 +2,13 @@
 // from our own code, never from a model or a web address (ADR-0010).
 import type { CompanyId } from "@nilobot/core";
 import type { Connections } from "../connections/connections.js";
-import { consentText, googleApps, switchedOnApps, type GoogleAppName } from "./apps.js";
+import {
+  consentText,
+  googleApps,
+  isGoogleApp,
+  switchedOnApps,
+  type GoogleAppName,
+} from "./apps.js";
 import type { Composio } from "./client.js";
 
 /** Marks connections that Composio holds. */
@@ -96,14 +102,11 @@ export function createLinkedApps({
       return app;
     },
     async connected(companyId) {
-      const names = Object.keys(googleApps) as GoogleAppName[];
-      const found = await Promise.all(
-        names.map(async (app) => {
-          const list = await connections.list(companyId, app);
-          return list.some(({ account }) => account === HELD_BY);
-        }),
-      );
-      return names.filter((_, index) => found[index]);
+      const list = await connections.list(companyId);
+      return list
+        .filter(({ account }) => account === HELD_BY)
+        .map(({ app }) => app)
+        .filter(isGoogleApp);
     },
     async execute(companyId, app, tool, args, signal) {
       const { label, tools, version } = googleApps[app];

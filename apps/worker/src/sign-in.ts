@@ -1,12 +1,15 @@
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import type { GoogleOAuth } from "@nilobot/capabilities";
 
 const PATIENCE_MS = 5 * 60_000;
 
-/** Opens Google's sign-in page in the browser, and receives the answer on this computer. */
-export async function signInWithGoogle(google: GoogleOAuth) {
+/** Opens an app's sign-in page in the browser, and receives the answer on this computer. */
+export async function signInHere<Login>(
+  label: string,
+  host: string,
+  start: (redirectUri: string) => Promise<{ url: string; finish(answer: URL): Promise<Login> }>,
+): Promise<Login> {
   let receive: (answer: URL) => void;
   const answered = new Promise<URL>((resolve) => (receive = resolve));
   const server = createServer((request, response) => {
@@ -26,9 +29,9 @@ export async function signInWithGoogle(google: GoogleOAuth) {
   let timer: NodeJS.Timeout | undefined;
   try {
     const { port } = server.address() as AddressInfo;
-    const signIn = google.startSignIn(`http://127.0.0.1:${port}/connected`);
+    const signIn = await start(`http://${host}:${port}/connected`);
     console.log(
-      `Sign in with Google in your browser. If it does not open, go to:\n${signIn.url}\n`,
+      `\nSign in to ${label} in your browser. If it does not open, go to:\n${signIn.url}\n`,
     );
     if (process.platform === "darwin") execFile("open", [signIn.url], () => undefined);
     const tooLate = new Promise<never>((_, reject) => {

@@ -10,7 +10,7 @@ export {
 export { startDispatcher } from "./loop/dispatch.js";
 export { followThread, type LiveEvent } from "./loop/live.js";
 export { createAgentRun, type AgentOptions, type RunLimits } from "./loop/run.js";
-export { googleToolNames, googleTools } from "./tools/google.js";
+export { appToolNames, connectedAppTools } from "./tools/connected-apps.js";
 export { remember } from "./tools/remember.js";
 export {
   createToolbox,

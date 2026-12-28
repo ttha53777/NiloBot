@@ -1,15 +1,17 @@
 # Launch integrations
 
 The apps we want at launch and what stands between us and each one. The approach is decided in
-[ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Only some Google apps are built, for the founder's own account. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
+[ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Ten Google apps and the seven vendor apps marked below are built, read-only and for the founder's own accounts. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
 
-**Checked on 2026-12-28** against vendor docs and the servers' public sign-in metadata. We did not
-register a client or sign in anywhere, so a server may still refuse our callback address. This is not
+**Checked on 2026-12-28** against vendor docs and the servers' public sign-in metadata. The seven
+built apps accepted our registration and callback address. Nobody has signed in to them yet, so reading
+from them is unproven. This is not
 legal advice: check the current terms of each vendor before switching it on.
 
 ## Ready to try
 
-The server accepts apps that register themselves, or an API key. We found no approval step.
+The server accepts apps that register themselves, or an API key. We found no approval step. All are
+built except Bland AI.
 
 | App | Server | Sign-in | Watch out for |
 | --- | --- | --- | --- |
@@ -20,7 +22,7 @@ The server accepts apps that register themselves, or an API key. We found no app
 | Buffer | `mcp.buffer.com/mcp` | Automatic, or an API key | Can publish immediately. Limits depend on the customer's plan and are shared with their other tools |
 | WordPress.com | `public-api.wordpress.com/wpcom/v2/mcp/v1` | Automatic | Self-hosted sites are different: the owner has to install the [MCP Adapter plugin](https://developer.wordpress.org/news/2026/02/from-abilities-to-ai-agents-introducing-the-wordpress-mcp-adapter/). Later |
 | Wix | `mcp.wix.com/mcp` | Automatic, or an API key with account ID | One broad permission |
-| Bland AI | `api.bland.ai/v1/mcp` | [Client metadata document](https://docs.bland.ai/integrations/mcp/oauth.md), or an API key | An API key has full access, including tools that call any API method. Calls cost money |
+| Bland AI (not built) | `api.bland.ai/v1/mcp` | [Client metadata document](https://docs.bland.ai/integrations/mcp/oauth.md), or an API key | It refused automatic registration. An API key has full access, including tools that call any API method. Calls cost money |
 
 ## Ready after we register an app
 
@@ -61,6 +63,8 @@ Customers have to wait for two conditions, and neither is met yet:
   has had no answer since December 7.
 - **Commercial use.** Its [terms](https://composio.dev/terms) allow "commercial purposes", and the next
   sentence excludes "any resale or commercial use of the platform". That needs a written answer.
+
+Google Contacts is not built: Composio has no shared sign-in for it, so it needs our own Google app.
 
 It also stores requests and responses for up to a year unless Zero Data Retention is on, and its Google
 app asks for more than read permission.

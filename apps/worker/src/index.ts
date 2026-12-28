@@ -1,8 +1,8 @@
 // @nilobot/worker: does NiloBot's work in the background. Run only one at a time (ADR-0005).
 import {
   createAgentRun,
+  connectedAppTools,
   createToolbox,
-  googleTools,
   remember,
   startDispatcher,
   websiteTools,
@@ -23,12 +23,12 @@ const { db } = connect(databaseUrl);
 const memory = createMemory(db);
 /** Connected apps hold private data, so they need a model that keeps none of it. */
 function appTools() {
-  if (!process.env["COMPOSIO_API_KEY"]) return [];
+  if (!process.env["ENCRYPTION_KEY"]) return [];
   if (!routes.reasoning.privateDataAllowed || !routes.fast.privateDataAllowed) {
     console.warn("Connected apps are off: this model's host may keep prompts.");
     return [];
   }
-  return googleTools(openApps(db, process.env));
+  return connectedAppTools(openApps(db, process.env).all);
 }
 const agentRun = createAgentRun({
   db,

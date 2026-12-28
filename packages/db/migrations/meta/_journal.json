@@ -43,6 +43,13 @@
       "when": 1798482119322,
       "tag": "0005_bizarre_forge",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798493686867,
+      "tag": "0006_equal_aaron_stack",
+      "breakpoints": true
     }
   ]
 }

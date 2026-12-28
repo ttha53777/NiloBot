@@ -1,6 +1,6 @@
 # ADR-0011: Connect apps through the vendors' own MCP servers
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-28
 
 ## Context
@@ -27,12 +27,26 @@ limit which AI providers may see the data.
   reviewed tools and set the `effect` of each ourselves. Tools not on the list, and tools whose
   definition changed since the review, are not offered to the model. The vendor's own "read-only"
   labels are a hint, never permission.
-- **No catch-all tools**, such as "call any API method", because nobody can review what they do.
+- **No open catch-all tools**, such as "call any API method", because nobody can review what they do.
+  Stripe, WordPress.com and Wix offer little else, so there our code pins the exact operation. The model
+  can only pick from our own list of reads.
 - **Text from an app is data, never instructions.** That includes tool descriptions and results.
 - **Read-only first**, using the narrowest permission the vendor offers.
 - **One flag per app**, off by default and set by us. It goes on only when the sign-in works, the
   terms allow commercial use and any approval is granted. Owners never see an app that is off.
 - **Build it with the first app.** Share code when the second one shows what is common.
+
+## First version
+
+Calendly, Notion, Stripe, PayPal, Buffer, WordPress.com and Wix, for the founder's own accounts on their
+own computer, and read-only. The list is in `packages/capabilities/src/vendor/apps.ts`.
+
+- NiloBot registers itself at each sign-in and stores the login encrypted. Vendor addresses are written
+  in our code, not looked up.
+- After signing in, it checks that the vendor still offers each read with the inputs we expect, and
+  reports what differs. Comparing full definitions, and hiding what changed, comes once we have seen
+  the real ones.
+- The command line stands in for the flag per app. Customers cannot connect anything yet.
 
 This does not relax any rule. Company isolation, safe storage for logins, the policy gate and the
 audit log come first.
