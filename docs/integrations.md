@@ -1,8 +1,7 @@
 # Launch integrations
 
 The apps we want at launch and what stands between us and each one. The approach is decided in
-[ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Only Gmail and Google
-Calendar are built, for the founder's own account. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
+[ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Only some Google apps are built, for the founder's own account. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
 
 **Checked on 2026-12-28** against vendor docs and the servers' public sign-in metadata. We did not
 register a client or sign in anywhere, so a server may still refuse our callback address. This is not

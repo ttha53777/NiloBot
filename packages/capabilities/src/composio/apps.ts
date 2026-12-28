@@ -110,8 +110,17 @@ export type GoogleAppName = keyof typeof googleApps;
 
 export const googleAppNames = Object.keys(googleApps) as GoogleAppName[];
 
-/** What can be connected now. We switch the others on one at a time, once we have tried them. */
-export const switchedOnApps: readonly GoogleAppName[] = ["gmail", "google_calendar"];
+/** What can be connected now. Business Profile and Maps wait (ADR-0010). */
+export const switchedOnApps: readonly GoogleAppName[] = [
+  "gmail",
+  "google_calendar",
+  "google_drive",
+  "google_docs",
+  "google_sheets",
+  "google_ads",
+  "google_analytics",
+  "google_search_console",
+];
 
 export const isGoogleApp = (name: string): name is GoogleAppName => Object.hasOwn(googleApps, name);
 

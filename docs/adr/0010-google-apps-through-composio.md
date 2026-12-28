@@ -26,7 +26,8 @@ for many apps and has its own Google app.
 6. **The agent sees an app's tools only for the task at hand**, and only for connected apps.
 7. **A model whose host may keep prompts gets no app tools.**
 
-8. **Only Gmail and Google Calendar are switched on.** The rest is built but cannot be connected.
+8. **Two apps are built but switched off.** Business Profile probably needs our own Google app and
+   Google's approval. Maps asks for the owner's whole Google Cloud account, only to look up places.
 9. **This is temporary, and ends before February 1, 2027.** From then on Google requires outside AI
    agents to use its own MCP servers ([details](../integrations.md#google-workspace)). By that date
    we move to them, or stop reading Google apps.

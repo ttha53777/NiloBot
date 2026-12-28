@@ -18,7 +18,7 @@ limit which AI providers may see the data.
   us, then its API directly. Within these, prefer automatic registration, then an app we register, then
   an API key the owner pastes.
 - **No paid integration platforms**, such as Composio or Zapier. One temporary
-  exception: the founder's own Gmail and Google Calendar go through Composio until February 1, 2027
+  exception: the founder's own Google apps go through Composio until February 1, 2027
   ([ADR-0010](0010-google-apps-through-composio.md)). Customers may only use it if Composio confirms in
   writing that it uses Google's MCP servers and allows our commercial use.
 - **Google Workspace uses our own Google app and Google's MCP servers**: first the founder's account,
