@@ -37,6 +37,10 @@ the roadmap. It is made for one user per installation, which fits if every compa
    restaurant uses a free one.
 9. **A conversation belongs to one engine.** The company named in `HERMES_COMPANY` uses Hermes. Every
    other company keeps our own loop.
+10. **Both use Hermes's skills,** which are written instructions, not extra access: the built-in ones and the
+    optional kinds in `config/hermes/extra-skills.sh`. Off are skills that sign in to other services, buy, call,
+    publish, look into people or get around blocks. The researcher can use skills but not save new ones,
+    so no question ends up in a skill.
 
 ## Owner-facing impact
 
