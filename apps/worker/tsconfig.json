@@ -2,7 +2,34 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
-  "include": ["src"]
+  "include": ["src"],
+  "references": [
+    {
+      "path": "../../packages/agent"
+    },
+    {
+      "path": "../../packages/audit"
+    },
+    {
+      "path": "../../packages/capabilities"
+    },
+    {
+      "path": "../../packages/core"
+    },
+    {
+      "path": "../../packages/inference"
+    },
+    {
+      "path": "../../packages/memory"
+    },
+    {
+      "path": "../../packages/policy"
+    },
+    {
+      "path": "../../packages/runtime"
+    }
+  ]
 }
