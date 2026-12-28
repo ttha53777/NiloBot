@@ -17,6 +17,8 @@
     "check": "pnpm format:check && pnpm typecheck && pnpm lint && pnpm test",
     "worker": "tsc -b && pnpm --filter @nilobot/worker start",
     "chat": "tsc -b && pnpm --silent --filter @nilobot/worker chat",
+    "connect": "tsc -b && pnpm --silent --filter @nilobot/worker connect-app",
+    "disconnect": "tsc -b && pnpm --silent --filter @nilobot/worker disconnect-app",
     "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website"
   },
   "devDependencies": {

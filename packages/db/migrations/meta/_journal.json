@@ -29,6 +29,13 @@
       "when": 1798472982018,
       "tag": "0003_company_name",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798476189153,
+      "tag": "0004_foamy_dark_beast",
+      "breakpoints": true
     }
   ]
 }
