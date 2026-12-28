@@ -19,7 +19,8 @@
     "chat": "tsc -b && pnpm --silent --filter @nilobot/worker chat",
     "connect": "tsc -b && pnpm --silent --filter @nilobot/worker connect-app",
     "disconnect": "tsc -b && pnpm --silent --filter @nilobot/worker disconnect-app",
-    "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website"
+    "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website",
+    "ask-hermes": "node --env-file=.env tooling/ask-hermes.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

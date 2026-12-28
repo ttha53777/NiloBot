@@ -21,7 +21,8 @@ company uses different apps, so never assume a particular one. Many have no webs
 Current phase: **1 (a working agent)**, see `docs/roadmap.md`. Working so far: `core`, `db`, `runtime`, the
 spending cap in `policy`, reading public websites and connecting apps read-only, Google's through Composio (ADR-0010) and others through their vendors' MCP servers (ADR-0011), in `capabilities`, the model gateway in
 `inference`, saved facts in `memory`, and in `agent` the agent loop (ADR-0007) and the rule-based
-website check. Other packages are placeholders.
+website check. Other packages are placeholders. We are moving the agent to Hermes, one container per
+company (ADR-0012, `docs/plans/hermes-mvp.md`). It runs on made-up data and is not connected yet.
 
 ## Rules
 
@@ -38,6 +39,8 @@ website check. Other packages are placeholders.
   `fetchPublicUrl` or `crawlSite`, and model calls through `createInference`, which reserves money first. Nothing else.
   Reading the founder's own apps through `LinkedApps` and `VendorApps`, on their own computer, is
   also allowed (ADR-0010, ADR-0011).
+  Hermes's own browser and terminal, inside its container, are a separate exception (ADR-0012). It gets
+  no app logins and, for now, only made-up data.
   The gate and database-enforced company isolation must land before NiloBot stores a real
   customer's private data, connects to their apps, or changes anything outside itself.
 - **Durability:** background work uses `packages/runtime` abstractions; side-effecting

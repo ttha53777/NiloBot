@@ -18,5 +18,30 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # One company's Hermes (ADR-0012), with made-up data. Start it with: docker compose up -d hermes
+  # The profile keeps it out of a plain `docker compose up`.
+  hermes:
+    image: nousresearch/hermes-agent:v1.1.2
+    profiles: [hermes]
+    command: gateway run
+    restart: unless-stopped
+    environment:
+      HERMES_MANAGED_DIR: /opt/nilobot
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: 0.0.0.0 # Inside the container. Only this computer can reach it, see ports.
+      API_SERVER_KEY: ${HERMES_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    ports:
+      - "127.0.0.1:8642:8642"
+    volumes:
+      - hermes:/opt/data
+      - ./config/hermes/managed:/opt/nilobot:ro
+      - ./config/hermes/SOUL.md:/opt/data/SOUL.md:ro
+      - ./config/hermes/demo:/opt/business:ro
+    shm_size: 512mb # The browser needs it.
+    mem_limit: 3g
+    cpus: 2
+
 volumes:
   pgdata:
+  hermes:

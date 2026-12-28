@@ -80,6 +80,14 @@ Check a website in about 2 seconds and save the results (no AI yet):
 pnpm check-website example.com
 ```
 
+Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set `HERMES_API_KEY` in `.env`
+first. The image takes several GB of disk:
+
+```sh
+docker compose up -d hermes
+pnpm ask-hermes "What needs my attention?"
+```
+
 `pnpm worker` applies database migrations and runs the background worker. Run only one at a
 time ([ADR-0005](docs/adr/0005-dbos-for-durable-execution.md)). Tests need Postgres running and
 create their own temporary databases.

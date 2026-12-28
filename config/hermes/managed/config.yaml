@@ -1,0 +1,20 @@
+# Settings Hermes cannot change itself: this file is mounted read-only and wins over its own
+# config. Everything not listed here is Hermes's default. See ADR-0012.
+model:
+  provider: openrouter
+  base_url: https://openrouter.ai/api/v1
+  # Free, and its host may keep prompts. Made-up data only.
+  default: z-ai/glm-5.3:free
+
+# All of Hermes's own tools, for work that arrives through its API.
+platform_toolsets:
+  api_server: [hermes-cli]
+
+terminal:
+  backend: local # "Local" is inside the container.
+  cwd: /opt/data/workspace
+
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false

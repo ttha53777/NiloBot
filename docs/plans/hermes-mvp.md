@@ -1,6 +1,6 @@
 # Plan: MVP on Hermes Agent
 
-Status: **Proposed**, 2026-12-28. Nothing here is built, and we have not run Hermes yet.
+Status: **In progress**, 2026-12-28. Step 1 is written but has never been run.
 
 ## Goal
 
@@ -33,14 +33,14 @@ company it is. A company never comes from the model.
 
 ### 1. Get Hermes running
 
-- [ ] Add a `hermes` service to `docker-compose.yml`: `nousresearch/hermes-agent:v1.1.2`,
-      never `latest`, its own volume at `/opt/data`, 4 GB of memory and 2 CPUs. The image is about
+- [x] Add a `hermes` service to `docker-compose.yml`: `nousresearch/hermes-agent:v1.1.2`,
+      never `latest`, its own volume at `/opt/data`, 3 GB of memory and 2 CPUs. The image is about
       1.5 GB to download.
-- [ ] Mount only that volume. No home folder, no Docker socket, no `.env` of ours.
-- [ ] Turn on its API server with a random `API_SERVER_KEY`, reachable from this Mac only.
-- [ ] Add `config/hermes/config.yaml` and `SOUL.md`. `SOUL.md` takes over the instructions in
+- [x] Mount only that volume. No home folder, no Docker socket, no `.env` of ours.
+- [x] Turn on its API server with a random `API_SERVER_KEY`, reachable from this Mac only.
+- [x] Add `config/hermes/config.yaml` and `SOUL.md`. `SOUL.md` takes over the instructions in
       `packages/agent/src/loop/context.ts`: who NiloBot is, plain words, never claim undone work.
-- [ ] Use a free model and a made-up restaurant. Hermes needs a model with at least 64,000 tokens of
+- [x] Use a free model and a made-up restaurant. Hermes needs a model with at least 64,000 tokens of
       context, so our local default of 32,000 is too small.
 
 **Done when** it answers a question about the made-up restaurant using web search and its terminal.
@@ -131,7 +131,7 @@ internet access it could be tricked into sending that data out. So one company g
 
 ## Rules that change
 
-Write ADR-0012 at the start of step 1 and update `CLAUDE.md` with it:
+Recorded in [ADR-0012](../adr/0012-hermes-as-the-agent.md) and `CLAUDE.md`:
 
 - Hermes replaces our agent loop (ADR-0007), and Python code we do not own runs in production.
 - **Exception to the policy gate:** Hermes's browser and terminal act without passing it. They hold no app
