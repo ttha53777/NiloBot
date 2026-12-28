@@ -4,8 +4,8 @@ The apps we want at launch and what stands between us and each one. The approach
 [ADR-0011](adr/0011-connect-apps-through-official-mcp-servers.md). Ten Google apps, Calendly, Notion, Buffer and WordPress.com are built, read-only and for the founder's own accounts. No customer's app is connected before Phase 2 of the [roadmap](roadmap.md) is done.
 
 **Checked on 2026-12-28** against vendor docs and the servers' public sign-in metadata. These four
-vendors accepted our registration and callback address. Nobody has signed in to them yet, so reading
-from them is unproven. This is not
+vendors accepted our registration and callback address. Only Calendly has been
+signed in to and read from. The others are unproven. This is not
 legal advice: check the current terms of each vendor before switching it on.
 
 ## Ready to try
@@ -15,7 +15,7 @@ Calendly, Notion, Buffer and WordPress.com. Stripe, PayPal and Wix were taken ou
 
 | App | Server | Sign-in | Watch out for |
 | --- | --- | --- | --- |
-| Calendly | `mcp.calendly.com` | Automatic registration only | Separate read and write permissions. Input names are not published, so we follow the API behind each tool and check them against the server. [Policy](https://developer.calendly.com/developer-policy): no replacing Calendly's own experience, and data processors need consent |
+| Calendly | `mcp.calendly.com` | Automatic registration only | Refuses read-only: an app must ask for reading and changing bookings, so read-only is up to us. Input names are not published, so we follow the API behind each tool and check them against the server. [Policy](https://developer.calendly.com/developer-policy): no replacing Calendly's own experience, and data processors need consent |
 | Notion | `mcp.notion.com/mcp` | Automatic | One broad permission, so read-only is up to us |
 | Stripe | `mcp.stripe.com` | Automatic, or an agent API key | [Sign-in ends after 14 days](https://docs.stripe.com/mcp). Only an agent key lasts. Other keys stop working on 2027-01-11 |
 | PayPal | `mcp.paypal.com` | Automatic | Permissions include creating invoices and payments |

@@ -86,7 +86,9 @@ it("finds a Calendly booking by its whole address or only its ID", async () => {
   ]) {
     const json = JSON.stringify({ booking });
     await toolbox.call({ id: "a", name: "list_booking_guests", arguments: json }, context);
-    expect(execute.mock.lastCall![3]).toEqual({ uuid: "GBGBDCAADAEDCRZ2" });
+    expect(execute.mock.lastCall![3]).toEqual({
+      uri: "https://api.calendly.com/scheduled_events/GBGBDCAADAEDCRZ2",
+    });
   }
 });
 

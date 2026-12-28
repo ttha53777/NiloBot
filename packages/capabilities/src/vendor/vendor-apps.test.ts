@@ -218,18 +218,18 @@ async function calendly(...tools: object[]) {
 test("uses the vendor's own names when they differ a little", async () => {
   const companyId = await calendly(
     tool("users-get_current_user"),
-    tool("meetings-list_event_invitees", "event_uuid", "email"),
+    tool("meetings-list_event_invitees", "event_uri", "email"),
     tool(
       "meetings-list_events",
       ...["user", "status", "count", "minStartTime", "maxStartTime", "pageToken"],
     ),
   );
   expect(await apps.problems(companyId, "calendly")).toEqual([]);
-  await apps.execute(companyId, "calendly", "guests", { uuid: "abc" });
+  await apps.execute(companyId, "calendly", "guests", { uri: "abc" });
   const inputs = { user: "me", min_start_time: "a", max_start_time: "b", page_token: undefined };
   await apps.execute(companyId, "calendly", "bookings", inputs);
   expect(vendor.calls.map((call) => call.arguments)).toEqual([
-    { event_uuid: "abc" },
+    { event_uri: "abc" },
     { user: "me", status: "active", count: 15, minStartTime: "a", maxStartTime: "b" },
   ]);
 });
@@ -239,18 +239,18 @@ test("sends nothing when the vendor really changed, and notices when it is back"
   const needy = tool("users-get_current_user", "plan");
   const companyId = await calendly(
     { ...needy, inputSchema: { ...needy.inputSchema, required: ["plan"] } },
-    tool("meetings-list_event_invitees", "invitee_uuid", "event_uuid"),
+    tool("meetings-list_event_invitees", "invitee_uri", "event_uri"),
   );
   expect(await apps.problems(companyId, "calendly")).toEqual([
     "account: users-get_current_user also needs plan",
     "bookings: there is no meetings-list_events",
-    "guests: meetings-list_event_invitees has no uuid, only invitee_uuid, event_uuid",
+    "guests: meetings-list_event_invitees has no uri, only invitee_uri, event_uri",
   ]);
-  const guests = () => apps.execute(companyId, "calendly", "guests", { uuid: "abc" });
+  const guests = () => apps.execute(companyId, "calendly", "guests", { uri: "abc" });
   await expect(guests()).rejects.toThrow("Calendly changed");
   expect(vendor.calls).toEqual([]);
 
-  vendor.tools = [tool("meetings-list_event_invitees", "uuid")];
+  vendor.tools = [tool("meetings-list_event_invitees", "uri")];
   await expect(guests()).resolves.toEqual({ ok: true });
   log.mockRestore();
 });

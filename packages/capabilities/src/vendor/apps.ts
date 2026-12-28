@@ -58,12 +58,13 @@ export const vendorApps = app({
       register: "https://calendly.com/oauth/register",
       authorize: "https://calendly.com/oauth/authorize",
       token: "https://calendly.com/oauth/token",
-      scope: "mcp:scheduling:read",
+      // Calendly refuses to give one without the other.
+      scope: "mcp:scheduling:read mcp:scheduling:write",
       host: "localhost",
     },
-    vendorAllows: "see your event types, bookings and the people who booked",
+    vendorAllows: "see, make, change and cancel your event types and bookings",
     niloBotDoes: "see your bookings and who made them",
-    // Calendly does not publish the input names. These are from the API behind each tool.
+    // Calendly does not publish the input names. These matched its server on 2026-12-28.
     reads: {
       account: { tool: "users-get_current_user" },
       bookings: {
@@ -71,7 +72,7 @@ export const vendorApps = app({
         fixed: { status: "active", count: 15 },
         inputs: ["user", "min_start_time", "max_start_time", "page_token"],
       },
-      guests: { tool: "meetings-list_event_invitees", inputs: ["uuid"] },
+      guests: { tool: "meetings-list_event_invitees", inputs: ["uri"] },
     },
   },
   notion: {

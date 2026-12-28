@@ -2,8 +2,9 @@
 import { z } from "zod";
 import { appTool, date, endOf, id, none, startOf } from "./app-tool.js";
 
-/** Calendly names things by web address, and wants only the last part of it. */
-const lastPart = (uri: string) => uri.replace(/\/+$/, "").split("/").at(-1) ?? "";
+/** Calendly names a booking by its web address. The model sometimes gives only the last part. */
+const bookingUri = (booking: string) =>
+  `https://api.calendly.com/scheduled_events/${booking.replace(/\/+$/, "").split("/").at(-1) ?? ""}`;
 
 export const vendorAppTools = [
   appTool({
@@ -45,7 +46,7 @@ export const vendorAppTools = [
     description: "See who made a Calendly booking and what they answered.",
     input: z.object({ booking: z.string().trim().min(1).max(300).describe("The booking's uri") }),
     activity: "Looking at a booking",
-    arguments: ({ booking }) => ({ uuid: lastPart(booking) }),
+    arguments: ({ booking }) => ({ uri: bookingUri(booking) }),
   }),
   appTool({
     name: "search_notion",

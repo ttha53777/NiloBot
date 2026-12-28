@@ -44,7 +44,7 @@ function fit({ tool, fixed = {}, inputs = [] }: VendorRead, tools: McpTool[]): F
   for (const name of ours) {
     const same = theirs.find((other) => other === name);
     const alike = only(theirs.filter((other) => plain(other) === plain(name)));
-    // Such as event_uuid for uuid. Never for a fixed value, which has to land exactly.
+    // Such as event_uri for uri. Never for a fixed value, which has to land exactly.
     const longer = only(theirs.filter((other) => plain(other).endsWith(plain(name))));
     const match = same ?? alike ?? (name in fixed ? undefined : longer);
     if (match === undefined || [...names.values()].includes(match)) {
