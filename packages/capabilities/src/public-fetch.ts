@@ -11,6 +11,11 @@ export class BlockedUrlError extends Error {
   override name = "BlockedUrlError";
 }
 
+/** The address leads into a private network, so nobody on the internet can open it. */
+export class PrivateAddressError extends BlockedUrlError {
+  override name = "PrivateAddressError";
+}
+
 export interface PublicPage {
   /** The final URL, after redirects. */
   url: string;
@@ -33,6 +38,13 @@ export function isPublicAddress(address: string): boolean {
   return ip instanceof ipaddr.IPv4 || ip.match(GLOBAL_IPV6);
 }
 
+export interface PublicRequest {
+  /** HEAD asks only whether the page exists. */
+  method?: "GET" | "HEAD";
+  signal?: AbortSignal;
+}
+export type PublicFetch = (url: string, request?: PublicRequest) => Promise<PublicPage>;
+
 /** Test seams. Production code uses the defaults. */
 export interface PublicFetchOptions {
   isAllowedAddress?: (address: string) => boolean;
@@ -50,13 +62,13 @@ export function createPublicFetch({
   lookup = dnsLookup,
   maxBytes = 5_000_000,
   timeoutMs = 15_000,
-}: PublicFetchOptions = {}): (url: string) => Promise<PublicPage> {
+}: PublicFetchOptions = {}): PublicFetch {
   const guardedLookup: LookupFunction = (hostname, options, callback) => {
     lookup(hostname, { ...options, all: true }, (error, addresses: LookupAddress[]) => {
       if (error) return callback(error, []);
       const first = addresses[0];
       if (!first || !addresses.every(({ address }) => isAllowedAddress(address))) {
-        return callback(new BlockedUrlError(`${hostname} is not a public website`), []);
+        return callback(new PrivateAddressError(`${hostname} is not a public website`), []);
       }
       if (options.all) callback(null, addresses);
       else callback(null, first.address, first.family);
@@ -73,19 +85,22 @@ export function createPublicFetch({
     // Connecting to an IP address skips the DNS lookup, so check it here.
     const host = url.hostname.replace(/^\[|\]$/g, "");
     if (isIP(host) && !isAllowedAddress(host)) {
-      throw new BlockedUrlError(`${host} is not a public website`);
+      throw new PrivateAddressError(`${host} is not a public website`);
     }
   };
 
-  return async (input) => {
+  return async (input, { method = "GET", signal: stop } = {}) => {
     if (!URL.canParse(input)) throw new BlockedUrlError("Not a valid URL");
     let url = new URL(input);
-    const signal = AbortSignal.timeout(timeoutMs); // Covers all redirects and the body.
+    // Covers all redirects and the body.
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = stop ? AbortSignal.any([timeout, stop]) : timeout;
 
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       assertAllowed(url);
       const response = await fetch(url, {
         dispatcher,
+        method,
         redirect: "manual",
         signal,
         headers: { "user-agent": "NiloBot/0.1" },

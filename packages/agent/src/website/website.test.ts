@@ -1,4 +1,4 @@
-import type { SiteCrawl, SitePage } from "@nilobot/capabilities";
+import type { BrokenLink, SiteCrawl, SitePage } from "@nilobot/capabilities";
 import { companies, websiteFindings, websitePages } from "@nilobot/db";
 import { createTestDatabase } from "@nilobot/db/testing";
 import { describe, expect, it } from "vitest";
@@ -16,6 +16,8 @@ const goodPage = (path = "", change: Partial<SitePage> = {}): SitePage => ({
   noindex: false,
   hasViewport: true,
   imagesWithoutAlt: 0,
+  images: [],
+  copyrightYear: null,
   links: [],
   needsBrowser: false,
   ...change,
@@ -32,8 +34,8 @@ const site = (change: Partial<SiteCrawl> = {}): SiteCrawl => ({
 const rules = (change: Partial<SiteCrawl>) =>
   findProblems(site(change)).map(({ rule, severity }) => `${rule} ${severity}`);
 const home = (change: Partial<SitePage>) => ({ pages: [goodPage("", change)] });
-const broken = (status: number, from: string) => ({
-  broken: [{ url: "https://shop.test/x", status, linkedFrom: [`https://shop.test/${from}`] }],
+const broken = (status: number, from: string, kind: BrokenLink["kind"] = "page") => ({
+  broken: [{ kind, url: "https://shop.test/x", status, linkedFrom: [`https://shop.test/${from}`] }],
 });
 
 describe("findProblems", () => {
@@ -49,6 +51,10 @@ describe("findProblems", () => {
     ["broken-links high", broken(404, "")],
     ["broken-links medium", broken(404, "about")],
     ["failing-pages high", broken(500, "")],
+    ["broken-images high", broken(404, "", "image")],
+    ["broken-images medium", broken(404, "about", "image")],
+    ["broken-outside-links medium", broken(404, "", "other-site")],
+    ["old-copyright low", home({ copyrightYear: 2020 })],
     ["not-mobile-ready high", home({ hasViewport: false })],
     ["pages-hidden low", { pages: [goodPage(), goodPage("thanks", { noindex: true, title: "" })] }],
     ["missing-title high", home({ title: "" })],
@@ -63,6 +69,12 @@ describe("findProblems", () => {
     ["missing-language low", home({ language: "" })],
   ] as [string, Partial<SiteCrawl>][])("finds %s", (expected, change) => {
     expect(rules(change)).toEqual([expected]);
+  });
+
+  it("gives last year's copyright notice until the end of January", () => {
+    const old = site(home({ copyrightYear: 2025 }));
+    expect(findProblems(old, new Date("2026-01-20"))).toEqual([]);
+    expect(findProblems(old, new Date("2026-02-01"))).toHaveLength(1);
   });
 
   it("does not count a known copy of a page as a duplicate", () => {

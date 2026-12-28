@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { crawlSite, CrawlError, siteName } from "./crawl-site.js";
-import { BlockedUrlError, type PublicPage } from "./public-fetch.js";
+import { BlockedUrlError, PrivateAddressError, type PublicPage } from "./public-fetch.js";
 import { readPage } from "./read-page.js";
 
 type Answer = string | Partial<PublicPage> | Error;
@@ -41,7 +41,7 @@ describe("crawlSite", () => {
         "/about#team",
         "https://www.shop.test/faq",
       ),
-      "https://shop.test/about": linksTo("/", "https://other.test/", "mailto:a@shop.test"),
+      "https://shop.test/about": linksTo("/", "mailto:a@shop.test"),
       "https://www.shop.test/faq": "",
     });
     const result = await crawl();
@@ -61,8 +61,18 @@ describe("crawlSite", () => {
       "https://shop.test/down": { status: 503 },
     });
     expect((await crawl()).broken).toEqual([
-      { url: "https://shop.test/gone", status: 404, linkedFrom: ["https://shop.test/"] },
-      { url: "https://shop.test/down", status: 503, linkedFrom: ["https://shop.test/"] },
+      {
+        kind: "page",
+        url: "https://shop.test/gone",
+        status: 404,
+        linkedFrom: ["https://shop.test/"],
+      },
+      {
+        kind: "page",
+        url: "https://shop.test/down",
+        status: 503,
+        linkedFrom: ["https://shop.test/"],
+      },
     ]);
   });
 
@@ -123,21 +133,92 @@ describe("crawlSite", () => {
     });
     const result = await crawl("https://shop.test/market?gad_source=1&gclid=abc#top");
     expect(result.siteUrl).toBe("https://shop.test/");
-    expect(requests.slice(0, 3)).toEqual([
-      "https://shop.test/robots.txt",
-      "https://shop.test/",
-      "https://shop.test/market",
-    ]);
+    const pages = requests.filter((url) => url.startsWith("https:"));
+    expect(pages.slice(1, 3)).toEqual(["https://shop.test/", "https://shop.test/market"]);
     expect(result.pages).toHaveLength(3);
   });
 
-  it("says so when time ran out because the site asks for pauses", async () => {
+  it("returns what it has when time runs out, however slow the site is", async () => {
     const { fetchPage } = site({
-      "https://shop.test/robots.txt": robots("User-agent: *\nCrawl-delay: 10"),
-      "https://shop.test/": linksTo("/a"),
+      "https://shop.test/": linksTo("/fast", "/stuck"),
+      "https://shop.test/fast": "",
     });
-    const result = await crawlSite("shop.test", { fetchPage, maxMs: 5_000 });
-    expect(result.limits).toEqual(["crawl-delay"]);
+    const started = Date.now();
+    const result = await crawlSite("shop.test", {
+      budgetMs: 100,
+      fetchPage: (url, request) =>
+        url.endsWith("/stuck")
+          ? new Promise((_, reject) =>
+              request?.signal?.addEventListener("abort", () => reject(new Error("aborted"))),
+            )
+          : fetchPage(url),
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(result.pages).toHaveLength(2);
+    expect(result).toMatchObject({ broken: [], limits: ["time-limit"] });
+  });
+
+  it("finds missing images and dead links to other sites", async () => {
+    const { crawl } = site({
+      "https://shop.test/":
+        linksTo("https://other.test/gone", "https://other.test/ok", "https://picky.test/") +
+        linksTo("https://unregistered.test/", "https://private.test/", "https://down.test/") +
+        linksTo("https://www.linkedin.com/in/x", "https://facebook.test/sharer.php?u=x") +
+        '<img src="/ok.png"><img src="https://cdn.test/gone.png">',
+      "https://shop.test/ok.png": { contentType: "image/png" },
+      "https://other.test/ok": "",
+      "https://picky.test/": { status: 403 },
+      "https://unregistered.test/": new TypeError("fetch failed", { cause: { code: "ENOTFOUND" } }),
+      "https://private.test/": new PrivateAddressError("x"),
+      "https://down.test/": new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }),
+    });
+    const result = await crawl();
+    expect(result.broken.map(({ kind, url }) => `${kind} ${url}`).sort()).toEqual([
+      "image https://cdn.test/gone.png",
+      "other-site https://other.test/gone",
+      "other-site https://private.test/",
+      "other-site https://unregistered.test/",
+    ]);
+    expect(result.limits).toEqual([]);
+  });
+
+  it("asks twice, so a passing glitch is not reported", async () => {
+    const { fetchPage } = site({
+      "https://shop.test/": linksTo("/a", "https://other.test/b"),
+      "https://shop.test/a": "",
+      "https://other.test/b": "",
+    });
+    const asked = new Set<string>();
+    const result = await crawlSite("shop.test", {
+      fetchPage: async (url) => {
+        const page = await fetchPage(url);
+        const first = /\/[ab]$/.test(url) && !asked.has(url);
+        asked.add(url);
+        return first ? { ...page, status: 404 } : page;
+      },
+    });
+    expect(result.broken).toEqual([]);
+  });
+
+  it("goes easy on a site that asks for pauses", async () => {
+    let running = 0;
+    let most = 0;
+    const answers: Record<string, Answer> = {
+      "https://shop.test/robots.txt": robots("User-agent: *\nCrawl-delay: 10"),
+      "https://shop.test/": linksTo(...Array.from({ length: 50 }, (_, i) => `/${i}`)),
+    };
+    for (let i = 0; i < 50; i++) answers[`https://shop.test/${i}`] = "";
+    const { fetchPage, requests } = site(answers);
+    await crawlSite("shop.test", {
+      fetchPage: async (url) => {
+        most = Math.max(most, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        running -= 1;
+        return fetchPage(url);
+      },
+    });
+    expect(most).toBeLessThanOrEqual(4); // Three, plus the one http check.
+    expect(requests.length).toBeLessThanOrEqual(32);
   });
 
   it("stops at the page limit", async () => {
@@ -242,6 +323,20 @@ describe("readPage", () => {
   it("reads old encodings", () => {
     const latin1 = Buffer.from('<meta charset="iso-8859-1"><title>Café</title>', "latin1");
     expect(read(latin1).title).toBe("Café");
+    const inHeader = Buffer.from("<title>Café</title>", "latin1");
+    const contentType = "text/html; charset=ISO-8859-1";
+    expect(read(inHeader, { contentType }).title).toBe("Café");
+    expect(read("<title>Café – bar</title>").title).toBe("Café – bar");
+  });
+
+  it.each([
+    ["© 2025 Shop", 2025],
+    ["©2015–2026 Shop", 2026],
+    ["Copyright Shop 2024", 2024],
+    ["© Shop. Since 1985", null],
+    ["Call 555 2020", null],
+  ])("reads the copyright year from %j", (text, year) => {
+    expect(read(`<p>${text}</p>`).copyrightYear).toBe(year);
   });
 
   it("notices pages that are empty until scripts run", () => {

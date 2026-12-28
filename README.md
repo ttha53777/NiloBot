@@ -67,7 +67,7 @@ docker compose up -d --wait   # Postgres + pgvector
 pnpm check                    # formatting, types, lint and tests, as in CI
 ```
 
-Check a website and save the results (no AI yet):
+Check a website in about 2 seconds and save the results (no AI yet):
 
 ```sh
 pnpm check-website example.com

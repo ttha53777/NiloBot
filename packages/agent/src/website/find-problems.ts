@@ -1,4 +1,4 @@
-import type { SiteCrawl, SitePage } from "@nilobot/capabilities";
+import type { BrokenLink, SiteCrawl, SitePage } from "@nilobot/capabilities";
 
 export type Severity = "high" | "medium" | "low";
 
@@ -18,7 +18,7 @@ const urls = (pages: SitePage[]) => pages.map((page) => page.url);
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Finds the clear problems on a site, most important first. */
-export function findProblems(site: SiteCrawl): Finding[] {
+export function findProblems(site: SiteCrawl, today = new Date()): Finding[] {
   const findings: Finding[] = [];
   const add = (finding: Finding) => {
     if (finding.evidence.length > 0) findings.push(finding);
@@ -58,7 +58,9 @@ export function findProblems(site: SiteCrawl): Finding[] {
     });
   }
 
-  const missing = site.broken.filter(({ status }) => status < 500);
+  const missing = site.broken.filter(
+    ({ kind, status }) => kind === "page" && !isServerError(status),
+  );
   const onHomepage = missing.some(({ linkedFrom }) => linkedFrom.includes(site.siteUrl));
   add({
     rule: "broken-links",
@@ -66,11 +68,34 @@ export function findProblems(site: SiteCrawl): Finding[] {
     title: `Your site links to ${count(missing.length, "page")} that ${missing.length === 1 ? "does" : "do"} not exist`,
     why: "Visitors who click end up on an error page, and many will leave.",
     fix: "Update or remove the links, or redirect the old addresses to the right pages.",
-    evidence: missing.map(({ url, linkedFrom }) =>
-      linkedFrom[0] ? `${url} (linked from ${linkedFrom[0]})` : url,
-    ),
+    evidence: missing.map(describeBroken),
   });
-  const failing = site.broken.filter(({ status }) => status >= 500);
+  const images = site.broken.filter(({ kind }) => kind === "image");
+  add({
+    rule: "broken-images",
+    severity: images.some(({ linkedFrom }) => linkedFrom.includes(site.siteUrl))
+      ? "high"
+      : "medium",
+    title: `${count(images.length, "image")} ${images.length === 1 ? "is" : "are"} missing`,
+    why: "Visitors see an empty space or a broken picture, which makes the site look neglected.",
+    fix: "Upload the images again, or remove them from the page.",
+    evidence: images.map(describeBroken),
+  });
+  const elsewhere = site.broken.filter(({ kind }) => kind === "other-site");
+  add({
+    rule: "broken-outside-links",
+    severity: "medium",
+    title:
+      elsewhere.length === 1
+        ? "1 link to another website leads nowhere"
+        : `${elsewhere.length} links to other websites lead nowhere`,
+    why: "The other site is gone, or it moved or removed the page, so visitors who click see an error.",
+    fix: "Point the links to the new address, or remove them.",
+    evidence: elsewhere.map(describeBroken),
+  });
+  const failing = site.broken.filter(
+    ({ kind, status }) => kind === "page" && isServerError(status),
+  );
   add({
     rule: "failing-pages",
     severity: "high",
@@ -119,7 +144,7 @@ export function findProblems(site: SiteCrawl): Finding[] {
     severity: "medium",
     title: `${count(sameTitle.length, "page")} share a title with another page`,
     why: "People and search engines cannot tell these pages apart in search results.",
-    fix: "Give each page its own title.",
+    fix: "Give each page its own title. For events that repeat, add the date.",
     evidence: urls(sameTitle),
   });
 
@@ -144,11 +169,11 @@ export function findProblems(site: SiteCrawl): Finding[] {
   });
 
   const noAlt = readable.filter((page) => page.imagesWithoutAlt > 0);
-  const images = noAlt.reduce((total, page) => total + page.imagesWithoutAlt, 0);
+  const unlabeled = noAlt.reduce((total, page) => total + page.imagesWithoutAlt, 0);
   add({
     rule: "images-without-text",
     severity: "low",
-    title: `${count(images, "image")} ${images === 1 ? "has" : "have"} no text description`,
+    title: `${count(unlabeled, "image")} ${unlabeled === 1 ? "has" : "have"} no text description`,
     why: "People who use screen readers miss them, and Google cannot tell what they show.",
     fix: "Add a short description (alt text) to each image that carries meaning, and an empty one to decoration.",
     evidence: urls(noAlt),
@@ -163,6 +188,19 @@ export function findProblems(site: SiteCrawl): Finding[] {
     evidence: urls(readable.filter((page) => !page.language)),
   });
 
+  // Allow January to pass before calling last year's notice old.
+  const oldest = today.getUTCMonth() === 0 ? today.getUTCFullYear() - 1 : today.getUTCFullYear();
+  if (home?.copyrightYear && home.copyrightYear < oldest) {
+    add({
+      rule: "old-copyright",
+      severity: "low",
+      title: `Your copyright notice still says ${home.copyrightYear}`,
+      why: "It can make visitors wonder whether the site, or the business, is still active.",
+      fix: "Update the year in the footer. Many themes can do this automatically.",
+      evidence: [site.siteUrl],
+    });
+  }
+
   return findings.sort(
     (a, b) =>
       SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) ||
@@ -170,6 +208,10 @@ export function findProblems(site: SiteCrawl): Finding[] {
       b.evidence.length - a.evidence.length,
   );
 }
+
+const isServerError = (status: number | null) => status !== null && status >= 500;
+const describeBroken = ({ url, linkedFrom }: BrokenLink) =>
+  linkedFrom[0] ? `${url} (on ${linkedFrom[0]})` : url;
 
 function duplicates(pages: SitePage[]): SitePage[] {
   // A page whose canonical address is elsewhere is a known copy, so its title may repeat.
