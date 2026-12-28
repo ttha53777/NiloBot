@@ -1,5 +1,22 @@
 # Local development infrastructure. Postgres + pgvector covers memory, queue and audit
 # early on (ADR-0003).
+x-hermes: &hermes
+  image: nousresearch/hermes-agent:v1.1.2
+  profiles: [hermes] # Keeps it out of a plain `docker compose up`.
+  command: gateway run
+  restart: unless-stopped
+  cpus: 2
+x-hermes-settings: &hermes-settings
+  HERMES_MANAGED_DIR: /opt/nilobot
+  API_SERVER_ENABLED: "true"
+  API_SERVER_HOST: 0.0.0.0 # Inside its own network, where only its door is.
+x-door: &door
+  image: haproxy:3.2-alpine
+  profiles: [hermes]
+  restart: unless-stopped
+  extra_hosts:
+    - host.docker.internal:host-gateway # Docker Desktop has this name by itself.
+
 services:
   postgres:
     image: pgvector/pgvector:pg17
@@ -8,7 +25,7 @@ services:
       POSTGRES_PASSWORD: nilobot
       POSTGRES_DB: nilobot
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432" # Only this computer. The password is no secret.
     healthcheck:
       # -h: the image's temporary init server only listens on a socket, so this waits for the real one.
       test: ["CMD-SHELL", "pg_isready -h localhost -U nilobot -d nilobot"]
@@ -18,5 +35,64 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # One company's Hermes (ADR-0012), in two parts. The office sees private data and has no internet.
+  # The researcher has internet and sees no private data. Neither can reach the database, this
+  # computer or its network. Each has one door, which leads to NiloBot's worker, so keep `pnpm worker`
+  # running. Start with: docker compose --profile hermes up -d
+  office:
+    <<: *hermes
+    environment:
+      <<: *hermes-settings
+      API_SERVER_KEY: ${HERMES_OFFICE_KEY:-}
+      NILOBOT_KEY: ${HERMES_OFFICE_KEY:-}
+    networks: [office]
+    volumes:
+      - office:/opt/data
+      - ./config/hermes/office:/opt/nilobot:ro
+      - ./config/hermes/office/SOUL.md:/opt/data/SOUL.md:ro
+      - ${HERMES_FILES:-./config/hermes/no-files}:/opt/business:ro
+    mem_limit: 1500m
+  office-door:
+    <<: *door
+    networks: { office: { aliases: [nilobot] }, doors: {} }
+    ports: ["127.0.0.1:8642:8642"]
+    volumes: ["./config/hermes/doors/office.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+
+  researcher:
+    <<: *hermes
+    environment:
+      <<: *hermes-settings
+      API_SERVER_KEY: ${HERMES_RESEARCHER_KEY:-}
+      NILOBOT_KEY: ${HERMES_RESEARCHER_KEY:-}
+      HTTP_PROXY: &proxy http://nilobot:8652
+      HTTPS_PROXY: *proxy
+      http_proxy: *proxy
+      https_proxy: *proxy
+      NO_PROXY: &direct nilobot,localhost,127.0.0.1,::1
+      no_proxy: *direct
+    networks: [researcher]
+    volumes:
+      - researcher:/opt/data
+      - ./config/hermes/researcher:/opt/nilobot:ro
+      - ./config/hermes/researcher/SOUL.md:/opt/data/SOUL.md:ro
+    shm_size: 512mb # The browser needs it.
+    mem_limit: 2g
+  researcher-door:
+    <<: *door
+    networks: { researcher: { aliases: [nilobot] }, doors: {} }
+    ports: ["127.0.0.1:8643:8642"]
+    volumes: ["./config/hermes/doors/researcher.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro"]
+
+networks:
+  # No way out, and no address of this computer in them either.
+  office: &closed
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+  researcher: *closed
+  doors:
+
 volumes:
   pgdata:
+  office:
+  researcher:

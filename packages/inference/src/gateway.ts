@@ -110,5 +110,5 @@ export function createInference({
 }
 
 /** Dollars per million tokens is the same number as millionths of a dollar per token. */
-const priceOf = ({ maxPrice }: ModelRoute, input: number, output: number) =>
+export const priceOf = ({ maxPrice }: ModelRoute, input: number, output: number) =>
   Math.ceil(input * maxPrice.input + output * maxPrice.output);

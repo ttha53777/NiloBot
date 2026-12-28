@@ -31,10 +31,12 @@ const MAX_OUTPUT_TOKENS = 8_000;
 const MAX_CONTEXT_TOKENS = 100_000;
 const MODEL_TIMEOUT_MS = 180_000;
 
-const OVER_CAP =
+export const OVER_CAP =
   "I have reached this month's spending limit, so I stopped here. I can continue when the limit is raised or when the new month starts.";
-const FAILED = "Something went wrong on my side and I could not finish this. Please try again.";
-const OUT_OF_TIME = "I ran out of time before I could finish this. Ask me to continue if you like.";
+export const FAILED =
+  "Something went wrong on my side and I could not finish this. Please try again.";
+export const OUT_OF_TIME =
+  "I ran out of time before I could finish this. Ask me to continue if you like.";
 
 export interface AgentRunInput {
   threadId: string;
@@ -185,7 +187,7 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
   }
 }
 
-const say = (text: string) => ({ role: "assistant" as const, text, toolCalls: [] });
+export const say = (text: string) => ({ role: "assistant" as const, text, toolCalls: [] });
 
 /** Reads next to each other run at the same time. Everything else runs alone, in order. */
 export function groupCalls(calls: { readOnly: boolean }[]): number[][] {

@@ -1,6 +1,7 @@
 # Plan: MVP on Hermes Agent
 
-Status: **Proposed**, 2026-12-28. Nothing here is built, and we have not run Hermes yet.
+Status: **In progress**, 2026-12-28. Steps 1 to 3 work on the made-up restaurant, without the parts marked
+"Later". Step 4 is built, and waits for the founder to connect real apps.
 
 ## Goal
 
@@ -33,47 +34,47 @@ company it is. A company never comes from the model.
 
 ### 1. Get Hermes running
 
-- [ ] Add a `hermes` service to `docker-compose.yml`: `nousresearch/hermes-agent:v1.1.2`,
-      never `latest`, its own volume at `/opt/data`, 4 GB of memory and 2 CPUs. The image is about
+- [x] Add a `hermes` service to `docker-compose.yml`: `nousresearch/hermes-agent:v1.1.2`,
+      never `latest`, its own volume at `/opt/data`, 3 GB of memory and 2 CPUs. The image is about
       1.5 GB to download.
-- [ ] Mount only that volume. No home folder, no Docker socket, no `.env` of ours.
-- [ ] Turn on its API server with a random `API_SERVER_KEY`, reachable from this Mac only.
-- [ ] Add `config/hermes/config.yaml` and `SOUL.md`. `SOUL.md` takes over the instructions in
+- [x] Mount only that volume. No home folder, no Docker socket, no `.env` of ours.
+- [x] Turn on its API server with a random `API_SERVER_KEY`, reachable from this Mac only.
+- [x] Add `config/hermes/config.yaml` and `SOUL.md`. `SOUL.md` takes over the instructions in
       `packages/agent/src/loop/context.ts`: who NiloBot is, plain words, never claim undone work.
-- [ ] Use a free model and a made-up restaurant. Hermes needs a model with at least 64,000 tokens of
+- [x] Use a free model and a made-up restaurant. Hermes needs a model with at least 64,000 tokens of
       context, so our local default of 32,000 is too small.
 
 **Done when** it answers a question about the made-up restaurant using web search and its terminal.
 
 ### 2. Put NiloBot in front
 
-- [ ] **Model address**, in `packages/inference`: accepts Hermes's chat requests, reserves money, sets our
+- [x] **Model address**, in `packages/inference`: accepts Hermes's chat requests, reserves money, sets our
       model and privacy settings whatever Hermes asked for, passes the answer through and records the
       cost. Hermes never gets the OpenRouter key.
-- [ ] **Hermes client**, in `apps/worker/src/hermes/`: starts a run through `POST /v1/runs` with our message
+- [x] **Hermes client**, in `packages/agent/src/hermes/`: starts a run through `POST /v1/runs` with our run
       ID as `Idempotency-Key`, follows its events and saves the reply.
-- [ ] Call it from the dispatcher when `AGENT=hermes`. `postMessage` stays the only way to give the agent
-      work, so `pnpm chat` does not change. One NiloBot conversation is one Hermes session.
-- [ ] If Hermes restarts during a run, the run reports `interrupted` or `unknown`. Release it with
+- [x] Call it from the dispatcher for the company in `HERMES_COMPANY` only. `postMessage` stays
+      the only way to give the agent work, so `pnpm chat` does not change. One NiloBot conversation is one Hermes session.
+- [x] If Hermes restarts during a run, the run reports `cancelled` or `unknown`. Release it with
       `resolve-unknown`, tell the owner it did not finish, and do not repeat it silently.
 
 **Done when** `pnpm chat` works through Hermes and stops at the spending cap.
 
 ### 3. Ideas and approvals
 
-- [ ] **Tool server** (MCP over HTTP), in `apps/worker/src/hermes/`, checked by the company's token. First
-      tools: `company_facts`, `remember` and `suggest_idea`.
-- [ ] **`ideas` table:** company, what was noticed, evidence, why it matters, the exact proposed action,
+- [x] **Tool server** (MCP over HTTP), in `packages/agent/src/hermes/tool-server.ts`, checked by the company's token.
+      First tools: `company_facts`, `remember`, `past_ideas` and `suggest_idea`.
+- [x] **`ideas` table:** company, what was noticed, evidence, why it matters, the exact proposed action,
       status, and a key that stops the same idea coming back.
-- [ ] **Daily review:** a schedule in `packages/runtime` posts a message. Hermes looks around and calls
+- [ ] Later: **Daily review:** a schedule in `packages/runtime` posts a message. Hermes looks around and calls
       `suggest_idea` or stays silent. NiloBot shows at most one idea a day.
-- [ ] **Playbooks:** adapt Hermes's `email-inbox-triage` and `competitor-news-monitor` skills to our tools.
+- [ ] Later: **Playbooks:** adapt Hermes's `email-inbox-triage` and `competitor-news-monitor` skills to our tools.
       Keep their MIT notice.
-- [ ] **`pnpm ideas`:** shows the idea and takes yes, no or a change.
+- [x] **`pnpm ideas`:** shows the idea and takes yes or no.
   - Yes: NiloBot itself carries out the saved action, exactly as shown. No model is involved.
   - No: saved, so it does not come back.
-  - Change: goes back to Hermes, which returns a new version.
-- [ ] **Policy gate and action log:** only an approved idea can start an outside action. Each is logged
+  - Later, a change: goes back to Hermes, which returns a new version.
+- [x] **Policy gate and action log** ([ADR-0013](../adr/0013-ideas-and-the-first-gate.md)): only an approved idea can start an outside action. Each is logged
       before and after, and runs once.
 
 No Hermes run waits for the owner. An answer can take days, and a waiting run would not survive a restart.
@@ -90,17 +91,20 @@ internet access it could be tricked into sending that data out. So one company g
 | **Office** | Yes | None. Reaches only NiloBot | Terminal, files, code, memory, skills, our app tools |
 | **Researcher** | No | Open | Web search, browser, terminal, files |
 
-- [ ] Run the worker in Docker too. The office container's network has no way out, so it cannot reach a
-      worker running directly on the Mac.
-- [ ] `research` tool: the office asks a question and NiloBot passes it to the researcher. Questions are
+- [x] The office's network has no way out except a small "door" (a relay) to the worker's model and tools. The
+      worker still runs directly on the Mac. The researcher has a door of its own, to its model and to a
+      proxy that only connects to public websites. Before this, Hermes could reach our database.
+- [x] `research` tool: the office asks a question and NiloBot passes it to the researcher. Questions are
       short, limited in number and logged. This narrows the leak but does not close it.
-- [ ] Offer our existing app readers through the tool server, only for connected apps. The `open_task`
+- [x] Offer our existing app readers through the tool server, only for connected apps. The `open_task`
       step goes away.
-- [ ] Switch to the paid model whose host keeps nothing. Refuse app tools on any other model.
-- [ ] Connect Calendly or Notion first, then Gmail.
-- [ ] Add "create Gmail draft" as the first real action.
-- [ ] Disconnecting an app also deletes both containers' sessions, memory and files, because app data may
-      be in them. Our saved facts stay.
+- [x] Use the paid model whose host keeps nothing for every real company. Only the made-up restaurant keeps
+      the free one. Never offer app tools on a model that may keep them.
+- [ ] Connect Calendly or Notion first, then Gmail. Only the founder can sign in.
+- [x] Add "create Gmail draft" as the first real action. Who connected Gmail before has to connect it again,
+      because they agreed to reading only.
+- [x] Disconnecting an app also deletes both containers' data and the company's conversations and ideas,
+      because app data may be in them. Our saved facts stay.
 
 **Done when** one real idea becomes one real draft, after a yes.
 
@@ -131,7 +135,7 @@ internet access it could be tricked into sending that data out. So one company g
 
 ## Rules that change
 
-Write ADR-0012 at the start of step 1 and update `CLAUDE.md` with it:
+Recorded in [ADR-0012](../adr/0012-hermes-as-the-agent.md) and `CLAUDE.md`:
 
 - Hermes replaces our agent loop (ADR-0007), and Python code we do not own runs in production.
 - **Exception to the policy gate:** Hermes's browser and terminal act without passing it. They hold no app

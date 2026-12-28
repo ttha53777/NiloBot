@@ -59,3 +59,4 @@ export {
   type PublicFetch,
   type PublicPage,
 } from "./public-fetch.js";
+export { startPublicProxy } from "./public-proxy.js";

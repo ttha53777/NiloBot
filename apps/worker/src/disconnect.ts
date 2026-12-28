@@ -1,5 +1,5 @@
 // Disconnects an app and forgets what came from it: pnpm disconnect gmail "Company name"
-import { appToolNames, forgetConversationsThatUsed } from "@nilobot/agent";
+import { appToolNames, forgetConversationsThatUsed, forgetHermesWork } from "@nilobot/agent";
 import {
   appLabel,
   googleAppNames,
@@ -10,6 +10,7 @@ import {
 import { connect, migrateDatabase } from "@nilobot/db";
 import { openApps } from "./apps.js";
 import { findOrAddCompany } from "./company.js";
+import { startHermes, usesHermes, wipeHermes } from "./containers.js";
 
 const [app = "", company] = process.argv.slice(2);
 const databaseUrl = process.env["DATABASE_URL"];
@@ -29,6 +30,13 @@ try {
   const done = isVendorApp(app)
     ? await apps.vendors.disconnect(companyId, app)
     : (await apps.google().disconnect(companyId, app)) && { cancelled: true };
+  // Also when it was not connected, so that this can be repeated if deleting failed halfway.
+  if (usesHermes(company, process.env)) {
+    await wipeHermes();
+    await forgetHermesWork(database.db, companyId);
+    await startHermes();
+    console.log("Deleted all conversations and ideas, because they may hold something from it.");
+  }
   if (!done) {
     console.log(`${label} is not connected for ${company}.`);
   } else {

@@ -1,0 +1,27 @@
+# The researcher: the Hermes that uses the internet and sees no private data (ADR-0012). It gets one
+# short question at a time. It reaches public websites through NiloBot, and nothing else.
+#
+# Hermes cannot change these settings: this file is mounted read-only and wins over its own config.
+model:
+  provider: custom
+  base_url: http://nilobot:8650/v1
+  key_env: NILOBOT_KEY
+  default: nilobot
+  context_length: 64000
+
+platform_toolsets:
+  # No memory or old sessions, so one question never leaks into the next.
+  api_server: [web, browser, terminal, file, code_execution, vision]
+
+tools:
+  tool_search:
+    enabled: "off"
+
+terminal:
+  backend: local
+  cwd: /opt/data/workspace
+
+telemetry:
+  shared_metrics:
+    enabled: false
+    send: false

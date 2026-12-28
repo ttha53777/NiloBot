@@ -80,6 +80,17 @@ Check a website in about 2 seconds and save the results (no AI yet):
 pnpm check-website example.com
 ```
 
+Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set the
+`HERMES_` values in `.env` first, with `HERMES_COMPANY="Olive & Ember"` and
+`HERMES_FILES=./config/hermes/demo`. The image takes several GB of disk:
+
+```sh
+docker compose --profile hermes up -d
+pnpm worker                   # in one terminal
+pnpm chat "Olive & Ember"     # in another; other companies use our own agent
+pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
+```
+
 `pnpm worker` applies database migrations and runs the background worker. Run only one at a
 time ([ADR-0005](docs/adr/0005-dbos-for-durable-execution.md)). Tests need Postgres running and
 create their own temporary databases.

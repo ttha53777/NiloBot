@@ -19,6 +19,8 @@ export interface Connections {
   save(connection: Connection, secret: string, consent?: string): Promise<void>;
   /** Leave out `app` for all of them. */
   list(companyId: CompanyId, app?: AppName): Promise<Connection[]>;
+  /** What the owner agreed to when connecting it. Null when it is not connected. */
+  consent(connection: Connection): Promise<string | null>;
   /** Null when it is not connected. Never show the result to a model, or log it. */
   secret(connection: Connection): Promise<string | null>;
   /** Like `save`, but does nothing if it was disconnected in the meantime. */
@@ -58,6 +60,13 @@ export function createConnections(db: Db, vault: Vault): Connections {
         .from(connections)
         .where(and(eq(connections.companyId, companyId), app && eq(connections.app, app)))
         .orderBy(asc(connections.createdAt)),
+    async consent(connection) {
+      const [row] = await db
+        .select({ consent: connections.consent })
+        .from(connections)
+        .where(isThis(connection));
+      return row?.consent ?? null;
+    },
     async secret(connection) {
       const [row] = await db
         .select({ secret: connections.secret })

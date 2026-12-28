@@ -19,6 +19,7 @@
     "chat": "tsc -b && pnpm --silent --filter @nilobot/worker chat",
     "connect": "tsc -b && pnpm --silent --filter @nilobot/worker connect-app",
     "disconnect": "tsc -b && pnpm --silent --filter @nilobot/worker disconnect-app",
+    "ideas": "tsc -b && pnpm --silent --filter @nilobot/worker ideas",
     "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website"
   },
   "devDependencies": {

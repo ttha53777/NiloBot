@@ -11,6 +11,8 @@ import {
 } from "./apps.js";
 import type { Composio } from "./client.js";
 
+const CREATE_DRAFT = "GMAIL_CREATE_EMAIL_DRAFT";
+
 /** Marks connections that Composio holds. */
 const HELD_BY = "composio";
 
@@ -45,6 +47,14 @@ export interface LinkedApps {
     args: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<unknown>;
+  /**
+   * Puts a draft in the company's Gmail. Only for the policy gate, never as a tool for a model.
+   * Fails with NotConnectedError if the owner never agreed to drafts.
+   */
+  draftEmail(
+    companyId: CompanyId,
+    draft: { to: string; subject: string; body: string },
+  ): Promise<void>;
   /** False when the company had not connected it. */
   disconnect(companyId: CompanyId, app: GoogleAppName): Promise<boolean>;
 }
@@ -119,6 +129,20 @@ export function createLinkedApps({
         version,
         arguments: args,
         ...(signal && { signal }),
+      });
+    },
+    async draftEmail(companyId, { to, subject, body }) {
+      const connection = key(companyId, "gmail");
+      const connectedAccountId = await connections.secret(connection);
+      // Whoever connected before drafts existed agreed to reading only.
+      if (!connectedAccountId || (await connections.consent(connection)) !== consentText("gmail")) {
+        throw new NotConnectedError("Gmail is not connected for writing drafts.");
+      }
+      await composio.execute(CREATE_DRAFT, {
+        connectedAccountId,
+        userId: userId(companyId),
+        version: googleApps.gmail.version,
+        arguments: { recipient_email: to, subject, body, is_html: false },
       });
     },
     async disconnect(companyId, app) {

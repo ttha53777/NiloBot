@@ -55,7 +55,11 @@ function explain(error: unknown, label: string): string | null {
   return null;
 }
 
-export function connectedAppTools(apps: ConnectedApps): Tool[] {
+/**
+ * With `openTasks` false, the tools of every connected app are offered right away. That is for
+ * Hermes, which gets its list of tools only once.
+ */
+export function connectedAppTools(apps: ConnectedApps, { openTasks = true } = {}): Tool[] {
   const openTask = defineTool({
     name: "open_task",
     description: `Get the tools for one kind of work in the business's connected apps: ${Object.entries(
@@ -78,7 +82,7 @@ export function connectedAppTools(apps: ConnectedApps): Tool[] {
       effect: "read",
       activity,
       available: async ({ companyId, history }) =>
-        isOpen(task, history) && (await apps.connected(companyId)).includes(app),
+        (!openTasks || isOpen(task, history)) && (await apps.connected(companyId)).includes(app),
       run: async (value, { companyId, signal }) => {
         const { action } = definition;
         const chosen = typeof action === "string" ? action : action(value);
@@ -93,5 +97,5 @@ export function connectedAppTools(apps: ConnectedApps): Tool[] {
       },
     }),
   );
-  return [openTask, ...readers];
+  return openTasks ? [openTask, ...readers] : readers;
 }

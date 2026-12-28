@@ -1,6 +1,7 @@
 // @nilobot/worker: does NiloBot's work in the background. Run only one at a time (ADR-0005).
 import {
   createAgentRun,
+  createHermesRun,
   connectedAppTools,
   createToolbox,
   remember,
@@ -13,6 +14,7 @@ import { createMemory } from "@nilobot/memory";
 import { createBudget } from "@nilobot/policy";
 import { startRuntime } from "@nilobot/runtime";
 import { openApps } from "./apps.js";
+import { openHermes } from "./hermes.js";
 
 const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) throw new Error("DATABASE_URL is not set. See .env.example.");
@@ -30,21 +32,40 @@ function appTools() {
   }
   return connectedAppTools(openApps(db, process.env).all);
 }
+const budget = createBudget(db);
 const agentRun = createAgentRun({
   db,
   memory,
-  inference: createInference({ budget: createBudget(db), routes }),
+  inference: createInference({ budget, routes }),
   toolbox: createToolbox([...websiteTools(db), remember(memory), ...appTools()]),
 });
-const runtime = await startRuntime({ databaseUrl, workflows: [agentRun] });
-const dispatcher = await startDispatcher({ db, databaseUrl, runtime, agentRun });
+const hermes = await openHermes(db, {
+  budget,
+  privateRoute: routes.reasoning,
+  env: process.env,
+});
+// Always known to the runtime, so a run in progress can end after Hermes is switched off.
+const hermesRun = createHermesRun({ db, ...hermes });
+const runtime = await startRuntime({ databaseUrl, workflows: [agentRun, hermesRun] });
+const dispatcher = await startDispatcher({
+  db,
+  databaseUrl,
+  runtime,
+  agentRun,
+  hermes: hermes.companyId && { companyId: hermes.companyId, run: hermesRun },
+});
 console.log(`Worker started with ${routes.reasoning.model}`);
+if (hermes.companyId) {
+  const { model } = await hermes.routeFor(hermes.companyId);
+  console.log(`${process.env["HERMES_COMPANY"]} uses Hermes with ${model}`);
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
     dispatcher
       .stop()
       .then(() => runtime.stop())
+      .then(() => hermes.stop())
       .then(
         () => process.exit(0),
         (error: unknown) => {

@@ -1,5 +1,5 @@
 # @nilobot/audit
 
-Append-only audit log and event schema; source for product metrics.
+The append-only record of what NiloBot did.
 
-Status: placeholder. See [docs/architecture.md](../../docs/architecture.md), §8 Audit & observability.
+Status: records answers to ideas and the actions that follow. See [docs/architecture.md](../../docs/architecture.md), §8 Audit & observability.
