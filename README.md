@@ -6,8 +6,9 @@ and does the work, inside limits the owner sets.
 
 > It should feel like hiring a capable employee, not configuring enterprise software.
 
-**Status:** Phase 1 has started. NiloBot can read a website and report its clear problems from
-the command line. Understanding the business and the web app come next.
+**Status:** Phase 1 has started. You can talk to NiloBot from the command line. It uses tools,
+remembers what it learns and answers. So far it can only read a website. Next
+come the safety basics, then the apps a business runs on.
 
 ## How it works
 
@@ -15,13 +16,13 @@ the command line. Understanding the business and the web app come next.
 Observe → Identify opportunities → Prioritize → Plan → Execute → Evaluate → Improve
 ```
 
-Onboarding for the owner:
+For the owner:
 
-1. Enter your company website.
-2. Connect your business apps (one-click sign-in).
-3. Describe your goals in plain language.
-4. Set spending and autonomy limits (defaults included).
-5. Let it work.
+1. Connect an app you already use (one-click sign-in).
+2. NiloBot looks for ways to help and brings a few good ideas. It stays quiet about the rest.
+3. Say yes, and it does the work.
+
+Goals, limits and conversation are there when you want them, with safe defaults until then.
 
 ## Docs
 
@@ -31,7 +32,7 @@ Onboarding for the owner:
 | [Principles](docs/principles.md) | Frictionless-first rules and the complexity budget |
 | [Architecture](docs/architecture.md) | System design, layer by layer |
 | [Metrics](docs/metrics.md) | TTFV, onboarding completion, interventions, autonomy rate |
-| [Roadmap](docs/roadmap.md) | Phases from "website in, insights out" to local inference |
+| [Roadmap](docs/roadmap.md) | Phases from a working agent to one that understands and helps run the business |
 | [ADRs](docs/adr/) | Architecture decisions |
 
 ## Repository layout
@@ -62,9 +63,16 @@ Requirements: Node.js 22.13+, 24 or 26+ (CI uses the version in `.nvmrc`), pnpm 
 ```sh
 npm install -g pnpm@10
 pnpm install
-cp .env.example .env          # add a hosted model API key
+cp .env.example .env          # add an OpenRouter API key, or a local model
 docker compose up -d --wait   # Postgres + pgvector
 pnpm check                    # formatting, types, lint and tests, as in CI
+```
+
+Talk to NiloBot about a business. The worker does the work, so keep it running:
+
+```sh
+pnpm worker                   # in one terminal
+pnpm chat "Ada's Shop"        # in another; a website address works too
 ```
 
 Check a website in about 2 seconds and save the results (no AI yet):

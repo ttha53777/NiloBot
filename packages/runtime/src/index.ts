@@ -9,6 +9,12 @@ export interface StepOptions {
   maxAttempts?: number;
 }
 
+export interface StepContext {
+  idempotencyKey: string;
+  /** Aborts when the run is cancelled. Pass it to slow calls, which otherwise finish first. */
+  signal: AbortSignal;
+}
+
 export interface WorkflowContext {
   readonly companyId: CompanyId;
   readonly workflowId: string;
@@ -16,12 +22,11 @@ export interface WorkflowContext {
    * Runs `fn` and saves its result. A saved step never runs again, but a crash before the
    * save, or a retry, runs it again. So side effects must be idempotent: pass
    * `idempotencyKey` to the outside service, or check whether the work already happened.
+   *
+   * Steps may run at the same time if they are all started in a fixed order before waiting for
+   * any of them: `Promise.allSettled([ctx.step(...), ctx.step(...)])`.
    */
-  step<T>(
-    name: string,
-    fn: (step: { idempotencyKey: string }) => Promise<T>,
-    options?: StepOptions,
-  ): Promise<T>;
+  step<T>(name: string, fn: (step: StepContext) => Promise<T>, options?: StepOptions): Promise<T>;
   sleep(ms: number): Promise<void>;
   /** Waits for `Runtime.signal`. Returns null if nothing arrives in time. */
   waitForSignal<T>(name: string, options: { timeoutMs: number }): Promise<T | null>;
@@ -184,12 +189,13 @@ function createContext(companyId: CompanyId): WorkflowContext {
     companyId,
     workflowId,
     step: (name, fn, { maxAttempts = 5 } = {}) =>
-      DBOS.runStep(() => fn({ idempotencyKey: `${workflowId}:${DBOS.stepID}` }), {
-        name,
-        retriesAllowed: maxAttempts > 1,
-        maxAttempts,
-        maxIntervalSeconds: 60,
-      }),
+      DBOS.runStep(
+        () => {
+          const signal = DBOS.stepStatus?.cancelSignal ?? new AbortController().signal;
+          return fn({ idempotencyKey: `${workflowId}:${DBOS.stepID}`, signal });
+        },
+        { name, retriesAllowed: maxAttempts > 1, maxAttempts, maxIntervalSeconds: 60 },
+      ),
     sleep: (ms) => DBOS.sleep(ms),
     waitForSignal: (name, { timeoutMs }) => DBOS.recv(name, { timeoutSeconds: timeoutMs / 1000 }),
   };

@@ -31,12 +31,29 @@ it and say how we will remove or shrink it later.
 
 ## 2. Take initiative, ask rarely
 
-- The AI looks for work. An empty feed is a product bug.
+- The AI looks for work all the time. Never finding anything is a product bug, but so is filling the
+  silence. Better no idea than a weak one.
 - Ask a question only when the answer changes what happens and the AI cannot work it out
   from memory, connected data or a safe default.
 - Never ask the same question twice. Answers become remembered preferences.
 - Group approvals together ("3 posts ready for this week: approve all?").
 - Make each approval request stand on its own: what, why, expected impact, cost, how to undo.
+
+### The attention budget
+
+The owner's attention is the scarcest thing we spend. Everything NiloBot wants to say goes one of
+three ways:
+
+| | When | Example |
+| --- | --- | --- |
+| **Now** | Waiting would cost the business something, and only the owner can act | A customer will cancel today unless someone replies |
+| **In the next summary** | Useful, but it can wait | Eight regular customers have not ordered in 90 days |
+| **Nowhere** | Routine, uncertain, already handled or already declined | A newsletter arrived |
+
+- When in doubt, choose the quieter way. NiloBot can still act on it, or answer when asked.
+- One matter is one message, however many emails or apps it involves.
+- Being ignored is an answer: bring up less of that kind.
+- No feature may contact the owner by itself. All of it goes through this one decision.
 
 ## 3. Trust is earned and bounded
 

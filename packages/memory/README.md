@@ -2,4 +2,4 @@
 
 Business context stores and the context assembler.
 
-Status: placeholder. See [docs/architecture.md](../../docs/architecture.md), §2 Business context & memory.
+Status: a list of facts per company. See [docs/architecture.md](../../docs/architecture.md), §2 Business context & memory.

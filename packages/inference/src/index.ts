@@ -1,3 +1,20 @@
-// @nilobot/inference: Inference gateway: task-class routing, provider adapters, metering, fallback.
-// Placeholder. Not implemented yet. See docs/architecture.md (§7 Inference gateway).
-export {};
+// @nilobot/inference: the only way to use a model. Callers name a kind of task, and the routes
+// decide which model does it (ADR-0002, ADR-0007). See docs/architecture.md (§7).
+export {
+  ModelError,
+  type ModelAdapter,
+  type ModelReply,
+  type ModelRequest,
+  type ModelRoute,
+  type ToolSpec,
+} from "./adapter.js";
+export { estimateTokens } from "./chat-completions.js";
+export {
+  createInference,
+  type Inference,
+  type InferenceRequest,
+  type InferenceResult,
+  type ModelRoutes,
+  type TaskClass,
+} from "./gateway.js";
+export { routesFromEnv } from "./routes.js";

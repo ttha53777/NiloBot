@@ -1,47 +1,94 @@
 # Roadmap
 
-Phases are ordered by time to first value. Each phase names the metric it must move
+NiloBot connects to whatever a company already runs on. It understands the business from that and
+helps run it. Every business uses different tools, so NiloBot will need to support a great many, and
+none of them is required. A website is one optional source.
+
+Each phase proves one thing before the next one starts, and names the metric it must move
 ([metrics.md](metrics.md)).
+
+**Staying small and fast.** Build something only if it helps NiloBot understand the business or act
+on it, and the current phase needs it.
+
+- The agent loop never knows which app it is using. An app is a set of tools.
+- Look details up in the app when needed. Save only what was learned, with where it came from.
+- Read what changed in the background, so answers do not start from zero.
+- Give the agent only the tools that matter for the request.
+- Design shared connector code after the second app, not before the first.
+
+**The idea to prove.** NiloBot is always looking for ways to help. It suggests, the owner gives the
+go-ahead, and it does the work, without ever overwhelming them ([vision.md](vision.md)). Screens come
+later: the first versions can work through the command line or a plain message.
 
 ## Phase 0: Foundations (done)
 
-- Repository, docs, architecture and ADRs.
-- Workspace scaffolding, checks and CI.
-- Durable execution, a minimal database and a spending cap. They moved up from Phase 3 because
-  Phase 1 already crawls in the background and pays for model calls.
+- Repository, docs, architecture, checks and CI.
+- Durable execution, a minimal database and a spending cap.
 
-## Phase 1: "Website in, insights out" (now)
+## Phase 1: A working agent (now)
 
-- Onboarding step 1: enter a website.
-- Crawl and build the company profile; run a read-only website and SEO audit.
-- Work feed shows prioritized findings within minutes.
-- Inference gateway with one hosted provider; audit log; basic memory.
-- **Moves:** TTFV, onboarding completion.
+**Proves:** the agent does useful work with a real model.
 
-## Phase 2: Connected and proposing
+- Agent loop with tools, model gateway, conversations and basic memory (done, ADR-0007).
+- First live runs with a real model.
+- A small set of real tasks for comparing models on quality, cost and speed.
+- **Moves:** cost per completed task.
 
-- First, before any real customer data: database-enforced company isolation, policy gate,
-  approvals and full audit log.
-- One-click connectors for the first few apps (for example Google Business, website CMS,
-  email, CRM).
-- Goals in natural language; boundaries page with defaults.
-- Opportunities become proposals with grouped approvals.
-- **Moves:** onboarding completion, manual interventions per task.
+## Phase 2: Safe to connect
 
-## Phase 3: Acting autonomously
+**Proves:** a company can trust NiloBot with private data. Nothing real is connected before this.
 
-- Schedules and monitoring.
-- Trust ramp and kill switch.
-- First playbooks executed end to end (SEO fixes, content calendar, lead follow-up).
+- Company isolation enforced by the database.
+- Safe storage for app logins, out of the model's reach.
+- Policy gate, simple approvals and an audit log.
+- A decision on which model providers may see private data.
+- Sign-in and a minimal way to connect an app and approve something. Not a designed product yet.
+- **Moves:** onboarding completion.
+
+## Phase 3: Finds ways to help
+
+**Proves:** without being asked, NiloBot brings ideas that owners find worth their time.
+
+- Two apps to start, read-only, chosen by what the first customers rely on. Email and accounting
+  (such as QuickBooks) are likely, because together they show what is happening and what it costs.
+- A short, current picture of the business: customers, money and work in progress. Every part
+  links to its source, and the owner can correct it.
+- Facts can be replaced and removed, not only added.
+- A review that runs by itself and looks for problems, repetitive work and missed chances, also across
+  apps: an invoice is late because the customer's complaint went unanswered.
+- Ideas: what it noticed, the evidence, why it matters and what it would do.
+- One place that decides whether to speak now, wait for the next summary or stay quiet, and learns
+  from what the owner acts on, ignores and declines
+  ([the attention budget](principles.md#the-attention-budget)).
+- Tested on real inboxes and books, with permission: did it catch what mattered, and stay quiet about
+  the rest?
+- **Moves:** time to first value, ideas worth the owner's time.
+
+## Phase 4: Acts with approval
+
+**Proves:** owners let it do the work.
+
+- NiloBot prepares the action and the owner approves with one tap. Email replies come first.
+- Repetitive work it noticed becomes an automation. It starts with drafts to approve.
+- It follows up, measures the result and learns from what was declined.
+- With two apps working, design the shared connector: what every app must provide to be added
+  quickly. Prove it by adding a third.
+- **Moves:** manual interventions per task, realized vs. expected impact.
+
+## Phase 5: Acts on its own
+
+**Proves:** it can be trusted with routine work.
+
+- It offers to stop asking about actions the owner always approves. A switch pauses everything.
+- Many more apps, in the order customers need them. MCP and Zapier cover the ones too rare to build
+  ourselves. When a task needs an app that is not connected, NiloBot asks for it and says why.
 - **Moves:** autonomous task completion rate.
 
-## Phase 4: Building systems
+## Later, when a customer needs it
 
-- SMS bots, support agents, missed-call text-back, phone lines.
-- MCP and Zapier adapters with dynamic tool discovery.
-- Self-written playbooks from successful plans.
-
-## Phase 5: Local inference and self-hosting
-
-- Node agent: hardware detection, model recommendation, guided install.
-- Hybrid routing; self-hosted deployment.
+- Phone lines, SMS bots and support agents.
+- A sandboxed browser for apps without an API.
+- Helper agents working in parallel.
+- Local models with guided setup, and self-hosting. The model gateway already supports a local model
+  for development.
+- More website features. What exists is enough for now.

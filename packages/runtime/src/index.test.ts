@@ -21,6 +21,30 @@ const flaky = defineWorkflow("flaky", async (ctx, failures: number) => {
 const approval = defineWorkflow("approval", (ctx, timeoutMs: number) =>
   ctx.waitForSignal<string>("answer", { timeoutMs }),
 );
+let slowStep = "";
+const slow = defineWorkflow("slow", (ctx) =>
+  ctx.step("wait", ({ signal }) => {
+    slowStep = "running";
+    return new Promise<void>((resolve) =>
+      signal.addEventListener("abort", () => {
+        slowStep = "stopped";
+        resolve();
+      }),
+    );
+  }),
+);
+let [running, mostRunning] = [0, 0];
+const parallel = defineWorkflow("parallel", async (ctx) => {
+  const work = () =>
+    ctx.step("work", async ({ idempotencyKey }) => {
+      mostRunning = Math.max(mostRunning, ++running);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      running -= 1;
+      return idempotencyKey;
+    });
+  const keys = await Promise.all([work(), work(), work()]);
+  return new Set(keys).size;
+});
 const record = defineWorkflow("record", async (ctx, label: string) => {
   await ctx.sleep(10);
   await ctx.step("record", () => {
@@ -35,7 +59,7 @@ beforeAll(async () => {
   database = await createTestDatabase();
   runtime = await startRuntime({
     databaseUrl: database.url,
-    workflows: [flaky, approval, record],
+    workflows: [flaky, approval, record, slow, parallel],
     schedulePollMs: 200,
   });
 }, 30_000);
@@ -77,6 +101,19 @@ it("does not let one company touch another's run", async () => {
   await expect(runtime.cancel(stolen)).rejects.toThrow("Run not found");
   await runtime.cancel(run);
   await expect(runtime.result(run)).rejects.toThrow();
+}, 15_000);
+
+it("tells a running step when its run is cancelled", async () => {
+  const run = await runtime.start(slow, { companyId: newCompany(), key: "1", input: null });
+  await vi.waitFor(() => expect(slowStep).toBe("running"));
+  await runtime.cancel(run);
+  await vi.waitFor(() => expect(slowStep).toBe("stopped"), { timeout: 10_000 });
+}, 15_000);
+
+it("runs steps at the same time, each with its own idempotency key", async () => {
+  const run = await runtime.start(parallel, { companyId: newCompany(), key: "1", input: null });
+  expect(await runtime.result(run)).toBe(3);
+  expect(mostRunning).toBe(3);
 }, 15_000);
 
 it("runs schedules for each company until removed", async () => {

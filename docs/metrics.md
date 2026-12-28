@@ -7,15 +7,18 @@ an internal dashboard. Every feature proposal should name which metric it moves.
 
 | Metric | Definition | Direction | Early target |
 | --- | --- | --- | --- |
-| **Time to first value (TTFV)** | Time from entering a website to the first useful deliverable (an audit finding, a fixed issue, a drafted campaign) the owner views or approves | ↓ | < 10 min |
-| **Onboarding completion rate** | Share of sign-ups that finish all 5 onboarding steps | ↑ | > 70% |
+| **Time to first value (TTFV)** | Time from connecting the first app to the first useful deliverable (a finding, a drafted reply, a fixed issue) the owner views or approves | ↓ | < 10 min |
+| **Onboarding completion rate** | Share of sign-ups that connect their first app | ↑ | > 70% |
 | **Manual interventions per task** | Average number of times a person had to act (approve, answer, fix, re-auth) per finished task | ↓ | < 0.5 |
 | **Autonomous task completion rate** | Share of started tasks that reach a successful outcome with no human action beyond policy-required approvals | ↑ | > 80% |
+| **Ideas worth the owner's time** | Share of ideas and reminders the owner accepts or acts on, out of all that reached them. Ignored counts as no | ↑ | > 60% |
 
 ## Supporting metrics
 
 | Metric | Why it matters |
 | --- | --- |
+| Interruptions per company per week | The attention we spend. Rising without more accepted ideas means we are becoming noise |
+| Important things missed | The other side of staying quiet: what the owner had to find out for themselves |
 | Questions asked per company per week | Too many questions means we are not remembering or inferring enough |
 | Repeat questions | Should be zero; each one is a memory bug |
 | Approval acceptance rate | Low means we propose the wrong things; very high for a category means it could be auto-approved |

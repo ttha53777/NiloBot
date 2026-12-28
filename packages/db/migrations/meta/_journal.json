@@ -15,6 +15,20 @@
       "when": 1798427498484,
       "tag": "0001_website_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798471296374,
+      "tag": "0002_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798472982018,
+      "tag": "0003_company_name",
+      "breakpoints": true
     }
   ]
 }
