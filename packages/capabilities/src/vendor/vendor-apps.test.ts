@@ -125,7 +125,7 @@ const tool = (name: string, ...inputs: string[]) => ({
 });
 
 async function addCompany(): Promise<CompanyId> {
-  const [row] = await database.db.insert(companies).values({ name: "Test" }).returning();
+  const [row] = await database.admin.insert(companies).values({ name: "Test" }).returning();
   return row!.id;
 }
 

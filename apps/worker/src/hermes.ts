@@ -64,7 +64,9 @@ export async function openHermes(
   /** The free model's host may keep what it reads, so it only gets the made-up restaurant. */
   const routeFor = async (id: CompanyId) => {
     if (!isMadeUp) return privateRoute;
-    const connected = await db.$count(connections, eq(connections.companyId, id));
+    const connected = await db.forCompany(id, (tx) =>
+      tx.$count(connections, eq(connections.companyId, id)),
+    );
     return connected > 0 ? privateRoute : freeRoute;
   };
 

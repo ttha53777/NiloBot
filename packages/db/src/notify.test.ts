@@ -12,15 +12,15 @@ afterAll(() => database.close());
 it("delivers messages, also after losing the connection", async () => {
   const received: unknown[] = [];
   const listener = await listen(database.url, "test", (payload) => received.push(payload));
-  await notify(database.db, "test", { text: "it's one" });
+  await notify(database.admin, "test", { text: "it's one" });
   await vi.waitFor(() => expect(received).toEqual([{ text: "it's one" }]));
 
-  await database.db.execute(sql`
+  await database.admin.execute(sql`
     select pg_terminate_backend(pid) from pg_stat_activity
     where datname = current_database() and query like 'listen %'`);
   await vi.waitFor(
     async () => {
-      await notify(database.db, "test", "two");
+      await notify(database.admin, "test", "two");
       expect(received).toContain("two");
     },
     { timeout: 10_000, interval: 200 },

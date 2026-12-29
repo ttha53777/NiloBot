@@ -27,24 +27,28 @@ export const researchTool = ({ db, researcher }: { db: Db; researcher: HermesCli
     activity: "Searching the web",
     timeoutMs: MAX_MS + 60_000,
     run: async ({ question }, { companyId, idempotencyKey, signal }) => {
-      const [today] = await db
-        .select({ count: count() })
-        .from(auditLog)
-        .where(
-          and(
-            eq(auditLog.companyId, companyId),
-            eq(auditLog.event, "research.asked"),
-            gt(auditLog.createdAt, sql`now() - interval '1 day'`),
+      const [today] = await db.forCompany(companyId, (tx) =>
+        tx
+          .select({ count: count() })
+          .from(auditLog)
+          .where(
+            and(
+              eq(auditLog.companyId, companyId),
+              eq(auditLog.event, "research.asked"),
+              gt(auditLog.createdAt, sql`now() - interval '1 day'`),
+            ),
           ),
-        );
+      );
       if ((today?.count ?? 0) >= MAX_PER_DAY) {
         throw new ToolError("No more questions for today. Continue without it.");
       }
-      await record(db, companyId, {
-        event: "research.asked",
-        subject: idempotencyKey,
-        detail: { question },
-      });
+      await db.forCompany(companyId, (tx) =>
+        record(tx, companyId, {
+          event: "research.asked",
+          subject: idempotencyKey,
+          detail: { question },
+        }),
+      );
 
       // A conversation of its own, so the researcher never connects two questions.
       const runId = await researcher.start({

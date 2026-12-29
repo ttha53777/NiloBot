@@ -41,7 +41,7 @@ export function createBudget(db: Db): Budget {
   return {
     async reserve({ companyId, key, purpose, maxMicros }) {
       assertAmount(maxMicros);
-      return db.transaction(async (tx): Promise<ReserveResult> => {
+      return db.forCompany(companyId, async (tx): Promise<ReserveResult> => {
         // The row lock makes reservations for one company take turns, so two tasks cannot
         // both spend the last dollar.
         const [company] = await tx
@@ -100,18 +100,21 @@ async function finish(
   change: { status: "settled" | "released"; amountMicros?: number },
 ): Promise<void> {
   const entry = and(eq(spendEntries.companyId, companyId), eq(spendEntries.key, key));
-  const updated = await db
-    .update(spendEntries)
-    .set(change)
-    .where(and(entry, eq(spendEntries.status, "reserved")))
-    .returning({ id: spendEntries.id });
-  if (updated.length > 0) return;
+  const current = await db.forCompany(companyId, async (tx) => {
+    const updated = await tx
+      .update(spendEntries)
+      .set(change)
+      .where(and(entry, eq(spendEntries.status, "reserved")))
+      .returning({ id: spendEntries.id });
+    if (updated.length > 0) return change;
 
-  // Repeating the same call is fine, since steps can run more than once.
-  const [current] = await db
-    .select({ status: spendEntries.status })
-    .from(spendEntries)
-    .where(entry);
+    // Repeating the same call is fine, since steps can run more than once.
+    const [found] = await tx
+      .select({ status: spendEntries.status })
+      .from(spendEntries)
+      .where(entry);
+    return found;
+  });
   if (current?.status !== change.status) {
     throw new Error(
       `Cannot mark spending as ${change.status}: it is ${current?.status ?? "not reserved"}`,

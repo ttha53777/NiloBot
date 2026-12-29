@@ -58,7 +58,7 @@ it("refuses tools that act outside NiloBot until there is a policy gate", () => 
 
 it("reads only the company's own website", async () => {
   const database = await createTestDatabase();
-  const [company] = await database.db
+  const [company] = await database.admin
     .insert(companies)
     .values({ name: "Shop", websiteUrl: "shop.test" })
     .returning();
@@ -94,7 +94,7 @@ it("reads only the company's own website", async () => {
   }
   expect([...requested]).toEqual(["shop.test"]);
 
-  const [offline] = await database.db.insert(companies).values({ name: "Offline" }).returning();
+  const [offline] = await database.admin.insert(companies).values({ name: "Offline" }).returning();
   const nothing = await toolbox.call(
     { id: "a", name: "read_website", arguments: "{}" },
     { ...context, companyId: offline!.id },

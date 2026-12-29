@@ -103,7 +103,7 @@ describe("findProblems", () => {
 it("saves the pages and ranked findings for the company", async () => {
   const database = await createTestDatabase();
   try {
-    const [company] = await database.db
+    const [company] = await database.admin
       .insert(companies)
       .values({ name: "Shop", websiteUrl: "shop.test" })
       .returning();
@@ -123,10 +123,10 @@ it("saves the pages and ranked findings for the company", async () => {
       },
     );
     const scope = { companyId: company!.id, checkId: report.checkId };
-    expect(await database.db.select().from(websitePages)).toMatchObject([
+    expect(await database.admin.select().from(websitePages)).toMatchObject([
       { ...scope, url: "https://shop.test/", title: "Shop\uFFFD", text: "We sell bread" },
     ]);
-    const saved = await database.db.select().from(websiteFindings).orderBy(websiteFindings.rank);
+    const saved = await database.admin.select().from(websiteFindings).orderBy(websiteFindings.rank);
     expect(saved).toMatchObject(
       report.findings.map((finding, index) => ({ ...scope, ...finding, rank: index + 1 })),
     );

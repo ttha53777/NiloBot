@@ -114,7 +114,7 @@ internet access it could be tricked into sending that data out. So one company g
 ### 5. First customer
 
 - [ ] Script that creates a company's containers, networks, volumes and keys, and one that deletes them.
-- [ ] Company isolation enforced by the database.
+- [x] Company isolation enforced by the database ([ADR-0014](../adr/0014-company-isolation.md)).
 - [ ] Web sign-in, connecting apps, and the idea with its three buttons.
 - [ ] Hosting, daily backups, and an alert when a container is down.
 - [ ] Google's own servers and review, and vendor terms ([integrations.md](../integrations.md)).

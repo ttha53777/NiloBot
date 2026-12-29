@@ -1,6 +1,6 @@
 # ADR-0006: Minimal database and spending cap first
 
-- **Status:** Accepted
+- **Status:** Accepted. Isolation is now in the database, see [ADR-0014](0014-company-isolation.md)
 - **Date:** 2026-12-27
 
 ## Context

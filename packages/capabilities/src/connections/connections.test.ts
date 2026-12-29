@@ -18,7 +18,7 @@ beforeAll(async () => {
 afterAll(() => database.close());
 
 async function addCompany(): Promise<CompanyId> {
-  const [row] = await database.db.insert(companies).values({ name: "Test" }).returning();
+  const [row] = await database.admin.insert(companies).values({ name: "Test" }).returning();
   return row!.id;
 }
 const gmail = (companyId: CompanyId) => ({ companyId, app: "gmail" as const, account: "a@b.c" });
@@ -54,8 +54,11 @@ test("the database holds no readable secret, and another company cannot use it",
   await connections.save(mine, "refresh-token");
   expect(await connections.secret(theirs)).toBeNull();
 
-  const [row] = await database.db.select().from(table).where(eq(table.companyId, mine.companyId));
+  const [row] = await database.admin
+    .select()
+    .from(table)
+    .where(eq(table.companyId, mine.companyId));
   expect(JSON.stringify(row)).not.toContain("refresh-token");
-  await database.db.insert(table).values({ ...theirs, secret: row!.secret });
+  await database.admin.insert(table).values({ ...theirs, secret: row!.secret });
   await expect(connections.secret(theirs)).rejects.toThrow();
 });

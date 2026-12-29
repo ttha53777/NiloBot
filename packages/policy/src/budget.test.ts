@@ -10,7 +10,7 @@ let budget: Budget;
 let companyId: CompanyId;
 
 const addCompany = async (monthlySpendCapMicros: number): Promise<CompanyId> => {
-  const [company] = await database.db
+  const [company] = await database.admin
     .insert(companies)
     .values({ name: "Shop", websiteUrl: "https://example.com", monthlySpendCapMicros })
     .returning();
@@ -67,7 +67,7 @@ it("gives released money back, and checks the cap if the key is used again", asy
 
 it("starts fresh each month", async () => {
   await reserve("a", 100);
-  await database.db
+  await database.admin
     .update(spendEntries)
     .set({ createdAt: sql`date_trunc('month', now(), 'UTC') - interval '1 second'` });
   expect(await reserve("b", 100)).toEqual({ status: "reserved" });

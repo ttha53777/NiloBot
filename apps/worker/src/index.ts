@@ -8,7 +8,7 @@ import {
   startDispatcher,
   websiteTools,
 } from "@nilobot/agent";
-import { connect, migrateDatabase } from "@nilobot/db";
+import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { createInference, routesFromEnv } from "@nilobot/inference";
 import { createMemory } from "@nilobot/memory";
 import { createBudget } from "@nilobot/policy";
@@ -20,7 +20,8 @@ const databaseUrl = process.env["DATABASE_URL"];
 if (!databaseUrl) throw new Error("DATABASE_URL is not set. See .env.example.");
 const routes = routesFromEnv(process.env);
 
-await migrateDatabase(databaseUrl);
+const urls = databaseUrls(process.env);
+await migrateDatabase(urls);
 const { db } = connect(databaseUrl);
 const memory = createMemory(db);
 /** Connected apps hold private data, so they need a model that keeps none of it. */
@@ -46,7 +47,11 @@ const hermes = await openHermes(db, {
 });
 // Always known to the runtime, so a run in progress can end after Hermes is switched off.
 const hermesRun = createHermesRun({ db, ...hermes });
-const runtime = await startRuntime({ databaseUrl, workflows: [agentRun, hermesRun] });
+// The runtime makes and owns its own tables, which the app may not read.
+const runtime = await startRuntime({
+  databaseUrl: urls.adminUrl,
+  workflows: [agentRun, hermesRun],
+});
 const dispatcher = await startDispatcher({
   db,
   databaseUrl,

@@ -7,7 +7,7 @@ import {
   isVendorApp,
   vendorAppNames,
 } from "@nilobot/capabilities";
-import { connect, migrateDatabase } from "@nilobot/db";
+import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { openApps } from "./apps.js";
 import { findOrAddCompany } from "./company.js";
 import { startHermes, usesHermes, wipeHermes } from "./containers.js";
@@ -21,7 +21,7 @@ if ((!isGoogleApp(app) && !isVendorApp(app)) || !company || !databaseUrl) {
   process.exit(1);
 }
 
-await migrateDatabase(databaseUrl);
+await migrateDatabase(databaseUrls(process.env));
 const database = connect(databaseUrl);
 try {
   const apps = openApps(database.db, process.env);

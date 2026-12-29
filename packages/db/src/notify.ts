@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm";
 import pg from "pg";
-import type { Db } from "./index.js";
+import type { Tx } from "./index.js";
 
 // Quick messages between processes. They get lost when nobody is listening, so they may only
 // speed things up: whatever matters must also be in a table. Postgres limits one to 8000 bytes.
 
 /** Inside a transaction, it is sent only if the transaction commits. */
 export async function notify(
-  db: Pick<Db, "execute">,
+  db: Pick<Tx, "execute">,
   channel: string,
   payload: unknown,
 ): Promise<void> {

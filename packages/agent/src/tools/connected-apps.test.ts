@@ -149,7 +149,7 @@ afterAll(() => database.close());
 it("forgets the conversations that hold an app's data, and only this company's", async () => {
   const { db } = database;
   const add = async () => {
-    const [row] = await db.insert(companies).values({ name: "Test" }).returning();
+    const [row] = await database.admin.insert(companies).values({ name: "Test" }).returning();
     return row!.id;
   };
   const [mine, theirs] = [await add(), await add()];
@@ -157,7 +157,7 @@ it("forgets the conversations that hold an app's data, and only this company's",
     const thread = await startThread(db, company);
     if (tool) {
       const store = createRunStore(db, thread);
-      const [run] = await db.insert(agentRuns).values(thread).returning();
+      const [run] = await database.admin.insert(agentRuns).values(thread).returning();
       await store.saveReply(run!.id, {
         key: "r",
         content: {
@@ -174,6 +174,6 @@ it("forgets the conversations that hold an app's data, and only this company's",
   const kept = [await use(mine), await use(mine, "find_file"), await use(theirs, "read_email")];
 
   expect(await forgetConversationsThatUsed(db, mine, appToolNames("gmail"))).toBe(1);
-  const left = await db.select({ id: agentThreads.id }).from(agentThreads);
+  const left = await database.admin.select({ id: agentThreads.id }).from(agentThreads);
   expect(left.map(({ id }) => id).sort()).toEqual(kept.sort());
 });

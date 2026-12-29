@@ -44,13 +44,15 @@ carries them out through the gate (ADR-0013). The rest use our own loop.
   The Hermes researcher's browser and terminal are a separate exception (ADR-0012). They reach the internet
   only through `startPublicProxy`. Never give the office a way to the internet, the researcher private
   data, or either one an app login.
-  A complete gate and database-enforced company isolation must land before NiloBot stores a real
-  customer's private data, connects to their apps, or changes anything outside itself.
+  A complete gate must land before NiloBot stores a real customer's private data, connects to their
+  apps, or changes anything outside itself.
 - **Durability:** background work uses `packages/runtime` abstractions; side-effecting
   steps must be idempotent.
 - **Untrusted URLs:** fetch them only with `fetchPublicUrl` (`packages/capabilities`).
-- **Tenancy:** all business data is scoped per company, and every business table has a
-  required `company_id`. Credentials never enter model context.
+- **Tenancy:** all business data is scoped per company, and the database enforces it (ADR-0014).
+  Query only inside `db.forCompany`. A new table needs a required `company_id`, links to other
+  tables that include it, and a row-level security policy and grants in its migration.
+  Credentials never enter model context.
 - New lasting decisions get an ADR (`docs/adr/0000-template.md`).
 
 ## Tooling

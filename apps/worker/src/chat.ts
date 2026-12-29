@@ -2,7 +2,7 @@
 // The worker does the work, so it has to be running in another terminal.
 import { createInterface } from "node:readline";
 import { followThread, postMessage, readHistory, startThread } from "@nilobot/agent";
-import { connect, migrateDatabase } from "@nilobot/db";
+import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { findOrAddCompany } from "./company.js";
 
 const NO_WORKER_MS = 8_000;
@@ -18,7 +18,7 @@ if (!company || !databaseUrl) {
   process.exit(1);
 }
 
-await migrateDatabase(databaseUrl);
+await migrateDatabase(databaseUrls(process.env));
 const database = connect(databaseUrl);
 const { db } = database;
 const thread = await startThread(db, await findOrAddCompany(db, company));

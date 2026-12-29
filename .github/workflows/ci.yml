@@ -17,7 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DATABASE_URL: postgres://nilobot:nilobot@localhost:5432/nilobot
+      DATABASE_URL: postgres://nilobot_app:nilobot_app@localhost:5432/nilobot
+      DATABASE_ADMIN_URL: postgres://nilobot:nilobot@localhost:5432/nilobot
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -32,5 +33,5 @@ jobs:
       - name: Start Postgres
         run: docker compose up -d --wait
       - name: Check that Postgres has pgvector
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
+        run: psql "$DATABASE_ADMIN_URL" -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector"
       - run: pnpm test

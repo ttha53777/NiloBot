@@ -99,6 +99,9 @@ starts:
 time ([ADR-0005](docs/adr/0005-dbos-for-durable-execution.md)). Tests need Postgres running and
 create their own temporary databases.
 
+If your `.env` is older than ADR-0014, copy the two database lines from `.env.example` into it. The
+worker refuses to start until you do.
+
 `pnpm format` fixes formatting. Tests live next to the code as `src/**/*.test.ts`.
 
 To use one package from another, add `"@nilobot/<name>": "workspace:*"` to its

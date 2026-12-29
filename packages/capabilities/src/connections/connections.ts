@@ -42,44 +42,50 @@ export function createConnections(db: Db, vault: Vault): Connections {
   return {
     async save({ companyId, app, account }, plain, consent) {
       const secret = vault.seal(plain, context({ companyId, app, account }));
-      await db
-        .insert(connections)
-        .values({ companyId, app, account, secret, consent })
-        .onConflictDoUpdate({
-          target: [connections.companyId, connections.app, connections.account],
-          set: { secret, consent },
-        });
+      await db.forCompany(companyId, (tx) =>
+        tx
+          .insert(connections)
+          .values({ companyId, app, account, secret, consent })
+          .onConflictDoUpdate({
+            target: [connections.companyId, connections.app, connections.account],
+            set: { secret, consent },
+          }),
+      );
     },
     list: (companyId, app) =>
-      db
-        .select({
-          companyId: connections.companyId,
-          app: connections.app,
-          account: connections.account,
-        })
-        .from(connections)
-        .where(and(eq(connections.companyId, companyId), app && eq(connections.app, app)))
-        .orderBy(asc(connections.createdAt)),
+      db.forCompany(companyId, (tx) =>
+        tx
+          .select({
+            companyId: connections.companyId,
+            app: connections.app,
+            account: connections.account,
+          })
+          .from(connections)
+          .where(and(eq(connections.companyId, companyId), app && eq(connections.app, app)))
+          .orderBy(asc(connections.createdAt)),
+      ),
     async consent(connection) {
-      const [row] = await db
-        .select({ consent: connections.consent })
-        .from(connections)
-        .where(isThis(connection));
+      const [row] = await db.forCompany(connection.companyId, (tx) =>
+        tx.select({ consent: connections.consent }).from(connections).where(isThis(connection)),
+      );
       return row?.consent ?? null;
     },
     async secret(connection) {
-      const [row] = await db
-        .select({ secret: connections.secret })
-        .from(connections)
-        .where(isThis(connection));
+      const [row] = await db.forCompany(connection.companyId, (tx) =>
+        tx.select({ secret: connections.secret }).from(connections).where(isThis(connection)),
+      );
       return row ? vault.open(row.secret, context(connection)) : null;
     },
     async renew(connection, plain) {
       const secret = vault.seal(plain, context(connection));
-      await db.update(connections).set({ secret }).where(isThis(connection));
+      await db.forCompany(connection.companyId, (tx) =>
+        tx.update(connections).set({ secret }).where(isThis(connection)),
+      );
     },
     async remove(connection) {
-      await db.delete(connections).where(isThis(connection));
+      await db.forCompany(connection.companyId, (tx) =>
+        tx.delete(connections).where(isThis(connection)),
+      );
     },
   };
 }
