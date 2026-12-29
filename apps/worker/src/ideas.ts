@@ -2,7 +2,7 @@
 import { createInterface } from "node:readline/promises";
 import { createIdeas, type Idea } from "@nilobot/agent";
 import type { IdeaAction } from "@nilobot/core";
-import { connect, migrateDatabase } from "@nilobot/db";
+import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { createGate } from "@nilobot/policy";
 import { carryOut } from "./actions.js";
 import { findOrAddCompany } from "./company.js";
@@ -18,7 +18,7 @@ if (!company || !databaseUrl) {
   process.exit(1);
 }
 
-await migrateDatabase(databaseUrl);
+await migrateDatabase(databaseUrls(process.env));
 const database = connect(databaseUrl);
 const input = createInterface({ input: process.stdin, output: process.stdout });
 try {

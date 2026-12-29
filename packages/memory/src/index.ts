@@ -23,19 +23,23 @@ export interface Memory {
 export function createMemory(db: Db): Memory {
   return {
     async remember(companyId, { fact, source }) {
-      await db
-        .insert(companyFacts)
-        .values({ companyId, fact, source })
-        .onConflictDoUpdate({
-          target: [companyFacts.companyId, companyFacts.fact],
-          set: { source },
-        });
+      await db.forCompany(companyId, (tx) =>
+        tx
+          .insert(companyFacts)
+          .values({ companyId, fact, source })
+          .onConflictDoUpdate({
+            target: [companyFacts.companyId, companyFacts.fact],
+            set: { source },
+          }),
+      );
     },
     facts: (companyId) =>
-      db
-        .select({ fact: companyFacts.fact, source: companyFacts.source })
-        .from(companyFacts)
-        .where(eq(companyFacts.companyId, companyId))
-        .orderBy(asc(companyFacts.createdAt), asc(companyFacts.id)),
+      db.forCompany(companyId, (tx) =>
+        tx
+          .select({ fact: companyFacts.fact, source: companyFacts.source })
+          .from(companyFacts)
+          .where(eq(companyFacts.companyId, companyId))
+          .orderBy(asc(companyFacts.createdAt), asc(companyFacts.id)),
+      ),
   };
 }

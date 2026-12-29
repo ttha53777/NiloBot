@@ -39,46 +39,54 @@ export function createIdeas(db: Db): Ideas {
 
   return {
     async suggest(companyId, idea) {
-      const [waiting] = await db
-        .select({ count: count() })
-        .from(ideas)
-        .where(inState(companyId, "proposed"));
-      if ((waiting?.count ?? 0) >= MAX_WAITING) return "too-many";
-      const saved = await db
-        .insert(ideas)
-        .values({ companyId, ...idea })
-        .onConflictDoNothing()
-        .returning({ id: ideas.id });
-      return saved.length > 0 ? "saved" : "known";
+      return db.forCompany(companyId, async (tx) => {
+        const [waiting] = await tx
+          .select({ count: count() })
+          .from(ideas)
+          .where(inState(companyId, "proposed"));
+        if ((waiting?.count ?? 0) >= MAX_WAITING) return "too-many";
+        const saved = await tx
+          .insert(ideas)
+          .values({ companyId, ...idea })
+          .onConflictDoNothing()
+          .returning({ id: ideas.id });
+        return saved.length > 0 ? "saved" : "known";
+      });
     },
     past: (companyId) =>
-      db
-        .select({ topic: ideas.topic, noticed: ideas.noticed, status: ideas.status })
-        .from(ideas)
-        .where(eq(ideas.companyId, companyId))
-        .orderBy(desc(ideas.createdAt))
-        .limit(MAX_PAST),
+      db.forCompany(companyId, (tx) =>
+        tx
+          .select({ topic: ideas.topic, noticed: ideas.noticed, status: ideas.status })
+          .from(ideas)
+          .where(eq(ideas.companyId, companyId))
+          .orderBy(desc(ideas.createdAt))
+          .limit(MAX_PAST),
+      ),
     async next(companyId, status) {
-      const [idea] = await db
-        .select({
-          id: ideas.id,
-          topic: ideas.topic,
-          noticed: ideas.noticed,
-          evidence: ideas.evidence,
-          why: ideas.why,
-          action: ideas.action,
-        })
-        .from(ideas)
-        .where(inState(companyId, status))
-        .orderBy(asc(ideas.createdAt))
-        .limit(1);
+      const [idea] = await db.forCompany(companyId, (tx) =>
+        tx
+          .select({
+            id: ideas.id,
+            topic: ideas.topic,
+            noticed: ideas.noticed,
+            evidence: ideas.evidence,
+            why: ideas.why,
+            action: ideas.action,
+          })
+          .from(ideas)
+          .where(inState(companyId, status))
+          .orderBy(asc(ideas.createdAt))
+          .limit(1),
+      );
       return idea ?? null;
     },
     async giveUp(companyId, ideaId) {
-      await db
-        .update(ideas)
-        .set({ status: "failed" })
-        .where(and(inState(companyId, "doing"), eq(ideas.id, ideaId)));
+      await db.forCompany(companyId, (tx) =>
+        tx
+          .update(ideas)
+          .set({ status: "failed" })
+          .where(and(inState(companyId, "doing"), eq(ideas.id, ideaId))),
+      );
     },
   };
 }

@@ -27,7 +27,7 @@ it("resumes after being killed while waiting and in the middle of a step", async
   const effects = async () =>
     (await readFile(logFile, "utf8").catch(() => "")).split("\n").filter(Boolean);
   const startWorker = (env: NodeJS.ProcessEnv) => {
-    const child = spawn(process.execPath, [script, database.url, logFile, company], {
+    const child = spawn(process.execPath, [script, database.adminUrl, logFile, company], {
       env: { ...process.env, ...env },
       stdio: ["ignore", "pipe", "inherit"],
     });

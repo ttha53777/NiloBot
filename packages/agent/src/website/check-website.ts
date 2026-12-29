@@ -22,7 +22,7 @@ export async function checkWebsite(
   const findings = findProblems(site);
   const { siteUrl, limits } = site;
 
-  const checkId = await db.transaction(async (tx) => {
+  const checkId = await db.forCompany(companyId, async (tx) => {
     const [check] = await tx
       .insert(websiteChecks)
       .values({ companyId, siteUrl, limits })

@@ -2,7 +2,7 @@
 // It runs directly instead of as background work, so it is safe while the worker is running.
 import { checkWebsite, type WebsiteReport } from "@nilobot/agent";
 import { CrawlError } from "@nilobot/capabilities";
-import { connect, migrateDatabase } from "@nilobot/db";
+import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { findOrAddCompany } from "./company.js";
 
 const LIMITS: Record<WebsiteReport["limits"][number], string> = {
@@ -52,7 +52,7 @@ if (!address) {
   console.error("DATABASE_URL is not set. Copy .env.example to .env.");
   process.exitCode = 1;
 } else {
-  await migrateDatabase(databaseUrl);
+  await migrateDatabase(databaseUrls(process.env));
   const database = connect(databaseUrl);
   try {
     const companyId = await findOrAddCompany(database.db, address);

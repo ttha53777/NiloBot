@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { CompanyId, Message, ModelUsage } from "@nilobot/core";
-import { agentMessages, agentRuns, agentThreads, notify, type Db } from "@nilobot/db";
+import { agentMessages, agentRuns, agentThreads, notify, type Db, type Tx } from "@nilobot/db";
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 export interface ThreadRef {
   companyId: CompanyId;
@@ -16,10 +14,9 @@ export const INBOX_CHANNEL = "agent_inbox";
 const MAX_HISTORY = 500;
 
 export async function startThread(db: Db, companyId: CompanyId): Promise<ThreadRef> {
-  const [thread] = await db
-    .insert(agentThreads)
-    .values({ companyId })
-    .returning({ id: agentThreads.id });
+  const [thread] = await db.forCompany(companyId, (tx) =>
+    tx.insert(agentThreads).values({ companyId }).returning({ id: agentThreads.id }),
+  );
   if (!thread) throw new Error("The conversation was not saved");
   return { companyId, threadId: thread.id };
 }
@@ -35,7 +32,7 @@ export async function postMessage(
   text: string,
   { key = randomUUID() }: { key?: string } = {},
 ): Promise<void> {
-  await db.transaction(async (tx) => {
+  await db.forCompany(thread.companyId, async (tx) => {
     await lockThread(tx, thread);
     await tx
       .insert(agentMessages)
@@ -58,18 +55,24 @@ export async function forgetConversationsThatUsed(
     toolNames.map((name) => sql`${name}`),
     sql`, `,
   );
-  const deleted = await db.execute(sql`
-    delete from agent_threads t where t.company_id = ${companyId} and exists (
-      select 1 from agent_messages m,
-        jsonb_array_elements(coalesce(m.content -> 'toolCalls', '[]'::jsonb)) call
-      where m.thread_id = t.id and call ->> 'name' in (${names})
-    )`);
+  const deleted = await db.forCompany(companyId, (tx) =>
+    tx.execute(sql`
+      delete from agent_threads t where t.company_id = ${companyId} and exists (
+        select 1 from agent_messages m,
+          jsonb_array_elements(coalesce(m.content -> 'toolCalls', '[]'::jsonb)) call
+        where m.thread_id = t.id and call ->> 'name' in (${names})
+      )`),
+  );
   return deleted.rowCount ?? 0;
 }
 
 /** The conversation as the agent has seen it, oldest first. */
-export async function readHistory(db: Db | Tx, thread: ThreadRef): Promise<Message[]> {
-  const rows = await db
+export function readHistory(db: Db, thread: ThreadRef): Promise<Message[]> {
+  return db.forCompany(thread.companyId, (tx) => historyIn(tx, thread));
+}
+
+async function historyIn(tx: Tx, thread: ThreadRef): Promise<Message[]> {
+  const rows = await tx
     .select({ content: agentMessages.content })
     .from(agentMessages)
     .where(and(inThread(thread), isNotNull(agentMessages.position)))
@@ -87,7 +90,7 @@ export function createRunStore(db: Db, thread: ThreadRef) {
   return {
     /** Starts a run for a waiting message. Returns the existing run if it already has one. */
     begin: (messageId: string): Promise<string> =>
-      db.transaction(async (tx) => {
+      db.forCompany(companyId, async (tx) => {
         await lockThread(tx, thread);
         const [message] = await tx
           .select({ runId: agentMessages.runId })
@@ -102,7 +105,7 @@ export function createRunStore(db: Db, thread: ThreadRef) {
 
     /** Reads new messages, and returns everything needed to decide what to do next. */
     load: (runId: string) =>
-      db.transaction(async (tx) => {
+      db.forCompany(companyId, async (tx) => {
         await lockThread(tx, thread);
         const [run] = await tx
           .select({
@@ -114,27 +117,28 @@ export function createRunStore(db: Db, thread: ThreadRef) {
           .where(thisRun(runId));
         if (!run) throw new Error("Run not found");
         if (run.status === "running") await readWaiting(tx, thread, runId);
-        return { run, history: await readHistory(tx, thread) };
+        return { run, history: await historyIn(tx, thread) };
       }),
 
     async findMessage(key: string): Promise<Message | null> {
-      const [message] = await db
-        .select({ content: agentMessages.content })
-        .from(agentMessages)
-        .where(and(inThread(thread), eq(agentMessages.key, key)));
+      const [message] = await db.forCompany(companyId, (tx) =>
+        tx
+          .select({ content: agentMessages.content })
+          .from(agentMessages)
+          .where(and(inThread(thread), eq(agentMessages.key, key))),
+      );
       return message?.content ?? null;
     },
 
     async isRunning(runId: string): Promise<boolean> {
-      const [run] = await db
-        .select({ status: agentRuns.status })
-        .from(agentRuns)
-        .where(thisRun(runId));
+      const [run] = await db.forCompany(companyId, (tx) =>
+        tx.select({ status: agentRuns.status }).from(agentRuns).where(thisRun(runId)),
+      );
       return run?.status === "running";
     },
 
     async saveToolResult(runId: string, key: string, callId: string, text: string) {
-      await db.transaction(async (tx) => {
+      await db.forCompany(companyId, async (tx) => {
         await lockThread(tx, thread);
         await append(tx, thread, { runId, key, content: { role: "tool", callId, text } });
       });
@@ -154,7 +158,7 @@ export function createRunStore(db: Db, thread: ThreadRef) {
         failure?: string;
       },
     ): Promise<boolean> =>
-      db.transaction(async (tx) => {
+      db.forCompany(companyId, async (tx) => {
         await lockThread(tx, thread);
         const { key, content, usage, mustEnd, failure } = reply;
         await append(tx, thread, { runId, key, content, ...(usage && { usage }) });

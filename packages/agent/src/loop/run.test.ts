@@ -49,7 +49,7 @@ const use = (name: string, input: unknown = {}, id = "a") => ({
   arguments: JSON.stringify(input),
 });
 const addCompany = async (monthlySpendCapMicros = 20_000_000) => {
-  const [company] = await database.db
+  const [company] = await database.admin
     .insert(companies)
     .values({ name: "Shop", websiteUrl: "shop.test", monthlySpendCapMicros })
     .returning();
@@ -58,7 +58,7 @@ const addCompany = async (monthlySpendCapMicros = 20_000_000) => {
 const say = (text: string) => postMessage(database.db, thread, text);
 const history = () => readHistory(database.db, thread);
 const runs = () =>
-  database.db.select().from(agentRuns).where(eq(agentRuns.threadId, thread.threadId));
+  database.admin.select().from(agentRuns).where(eq(agentRuns.threadId, thread.threadId));
 const settled = (count = 1) =>
   vi.waitFor(
     async () => {
@@ -110,7 +110,7 @@ beforeAll(async () => {
     ]),
     limits: { maxTurns: 4 },
   });
-  runtime = await startRuntime({ databaseUrl, workflows: [agentRun] });
+  runtime = await startRuntime({ databaseUrl: database.adminUrl, workflows: [agentRun] });
   dispatcher = await startDispatcher({ db, databaseUrl, runtime, agentRun });
 }, 30_000);
 afterAll(async () => {
@@ -169,14 +169,15 @@ it("refuses a tool it did not offer, even if the model names it", async () => {
 }, 30_000);
 
 it("reads a message sent while it is working, without starting a second run", async () => {
-  let release = () => {};
+  let release: (() => void) | undefined;
   lookup = () => new Promise((resolve) => (release = () => resolve("42")));
   model = (request) =>
     request.messages.length === 2 ? { toolCalls: [use("look_up")] } : { text: "Both answered" };
   await say("First");
-  await vi.waitFor(async () => expect(await history()).toHaveLength(2));
+  // Until the tool has started. The call is saved a little before that.
+  await vi.waitFor(() => expect(release).toBeDefined(), { timeout: 10_000 });
   await say("Second");
-  release();
+  release!();
   await settled();
   expect((await history()).map(({ role }) => role)).toEqual([
     "user",
@@ -289,7 +290,7 @@ it("stops at the spending cap and says so", async () => {
   expect(run).toMatchObject({ status: "failed", failure: "over-cap" });
   expect((await history()).at(-1)).toHaveProperty("text", expect.stringContaining("limit"));
   expect(model).not.toHaveBeenCalled();
-  const spent = database.db
+  const spent = database.admin
     .select()
     .from(spendEntries)
     .where(eq(spendEntries.companyId, thread.companyId));

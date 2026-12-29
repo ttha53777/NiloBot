@@ -1,7 +1,7 @@
 // @nilobot/audit: the record of what NiloBot did. Entries are only ever added. See
 // docs/architecture.md (§8).
 import type { CompanyId } from "@nilobot/core";
-import { auditLog, type Db } from "@nilobot/db";
+import { auditLog, type Tx } from "@nilobot/db";
 
 export interface AuditEntry {
   event: (typeof auditLog.$inferSelect)["event"];
@@ -12,11 +12,11 @@ export interface AuditEntry {
 }
 
 /**
- * Returns false if this event was already recorded for this subject. Give it a transaction to
- * record something together with the change itself.
+ * Returns false if this event was already recorded for this subject. Call it in the same
+ * `forCompany` as the change itself, to record them together.
  */
 export async function record(
-  db: Pick<Db, "insert">,
+  db: Pick<Tx, "insert">,
   companyId: CompanyId,
   { event, subject, detail = {} }: AuditEntry,
 ): Promise<boolean> {

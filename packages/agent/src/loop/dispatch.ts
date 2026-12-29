@@ -1,7 +1,6 @@
 import type { CompanyId } from "@nilobot/core";
 import { listen, type Db } from "@nilobot/db";
 import type { Runtime, Workflow } from "@nilobot/runtime";
-import { sql } from "drizzle-orm";
 import { INBOX_CHANNEL } from "./conversation.js";
 import type { AgentRunInput } from "./run.js";
 
@@ -24,14 +23,7 @@ export async function startDispatcher({
   hermes?: { companyId: CompanyId; run: Workflow<AgentRunInput, unknown> } | undefined;
 }): Promise<{ stop(): Promise<void> }> {
   const dispatch = async () => {
-    const { rows } = await db.execute<{ id: string; thread_id: string; company_id: CompanyId }>(sql`
-      select distinct on (m.thread_id) m.id, m.thread_id, m.company_id
-      from agent_messages m
-      where m.position is null and not exists (
-        select 1 from agent_runs r where r.thread_id = m.thread_id and r.status = 'running'
-      )
-      order by m.thread_id, m.arrival`);
-    for (const { id, thread_id: threadId, company_id: companyId } of rows) {
+    for (const { messageId: id, threadId, companyId } of await db.waitingMessages()) {
       // The oldest message names the run, so asking twice still starts only one.
       const workflow = hermes?.companyId === companyId ? hermes.run : agentRun;
       await runtime.start(workflow, { companyId, key: id, input: { threadId, messageId: id } });

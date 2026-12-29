@@ -93,10 +93,12 @@ export function websiteTools(db: Db, { fetchPage }: { fetchPage?: PublicFetch } 
 }
 
 async function websiteOf(db: Db, companyId: CompanyId): Promise<string> {
-  const [company] = await db
-    .select({ websiteUrl: companies.websiteUrl })
-    .from(companies)
-    .where(eq(companies.id, companyId));
+  const [company] = await db.forCompany(companyId, (tx) =>
+    tx
+      .select({ websiteUrl: companies.websiteUrl })
+      .from(companies)
+      .where(eq(companies.id, companyId)),
+  );
   if (!company) throw new Error("Unknown company");
   if (!company.websiteUrl) throw new ToolError("We do not know of a website for this company.");
   return company.websiteUrl.replace(/^https?:\/\//, "");

@@ -1,4 +1,4 @@
-import { listen, notify, type Db } from "@nilobot/db";
+import { listen, type Db } from "@nilobot/db";
 
 /**
  * What is happening right now, for showing progress. Events can get lost, so the saved
@@ -29,7 +29,7 @@ export function createLiveFeed(db: Db, threadId: string): LiveFeed {
   let sending = Promise.resolve();
 
   const push = (event: LiveEvent) => {
-    sending = sending.then(() => notify(db, CHANNEL, { threadId, event })).catch(() => undefined);
+    sending = sending.then(() => db.notify(CHANNEL, { threadId, event })).catch(() => undefined);
   };
   const pushText = () => {
     clearTimeout(timer);

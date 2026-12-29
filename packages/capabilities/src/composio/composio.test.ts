@@ -90,7 +90,7 @@ afterAll(async () => {
 beforeEach(() => (requests = []));
 
 async function addCompany(): Promise<CompanyId> {
-  const [row] = await database.db.insert(companies).values({ name: "Test" }).returning();
+  const [row] = await database.admin.insert(companies).values({ name: "Test" }).returning();
   return row!.id;
 }
 
@@ -112,7 +112,7 @@ test("nothing is saved until the owner has agreed", async () => {
   expect(await apps.finishOnThisComputer(companyId, "gmail", accountId)).toBe(true);
   expect(await apps.connected(companyId)).toEqual(["gmail"]);
 
-  const [row] = await database.db.select().from(table).where(eq(table.companyId, companyId));
+  const [row] = await database.admin.select().from(table).where(eq(table.companyId, companyId));
   expect(row!.consent).toBe(consentText("gmail"));
   expect(JSON.stringify(row)).not.toContain(accountId);
   expect(requests.every(({ key }) => key === "test-key")).toBe(true);

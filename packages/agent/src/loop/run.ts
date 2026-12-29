@@ -81,7 +81,9 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
         const maxOutputTokens = Math.min(MAX_OUTPUT_TOKENS, Math.floor(room / 4));
         const tools = await toolbox.specs({ companyId, history });
         const toolRoom = Math.ceil(JSON.stringify(tools).length / 2);
-        const [company] = await db.select().from(companies).where(eq(companies.id, companyId));
+        const [company] = await db.forCompany(companyId, (tx) =>
+          tx.select().from(companies).where(eq(companies.id, companyId)),
+        );
         const messages = buildContext({
           company: company!,
           facts: await memory.facts(companyId),

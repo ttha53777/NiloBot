@@ -17,7 +17,7 @@ import {
   type VendorAppName,
 } from "@nilobot/capabilities";
 import type { CompanyId } from "@nilobot/core";
-import { connect, migrateDatabase } from "@nilobot/db";
+import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { openApps } from "./apps.js";
 import { findOrAddCompany } from "./company.js";
 import { restartOffice, usesHermes } from "./containers.js";
@@ -38,7 +38,7 @@ if (!canConnect || !company || !databaseUrl) {
   process.exit(1);
 }
 
-await migrateDatabase(databaseUrl);
+await migrateDatabase(databaseUrls(process.env));
 const database = connect(databaseUrl);
 try {
   const apps = openApps(database.db, process.env);

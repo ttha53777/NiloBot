@@ -1,8 +1,10 @@
 import type { CompanyId, IdeaAction, Message, ModelUsage } from "@nilobot/core";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   bigint,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -22,6 +24,16 @@ const companyId = () =>
     .$type<CompanyId>()
     .notNull()
     .references(() => companies.id, { onDelete: "cascade" });
+
+/**
+ * A link that cannot leave the company: a row can only point at a row of its own company. A link on
+ * the ID alone would not do, because Postgres checks links without row-level security.
+ */
+const inCompany = (
+  name: string,
+  columns: [AnyPgColumn, AnyPgColumn],
+  parent: [AnyPgColumn, AnyPgColumn],
+) => foreignKey({ name, columns, foreignColumns: parent }).onDelete("cascade");
 
 export const companies = pgTable(
   "companies",
@@ -71,13 +83,13 @@ export const websiteChecks = pgTable(
     limits: jsonb("limits").$type<string[]>().notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("website_checks_company_created").on(t.companyId, t.createdAt)],
+  (t) => [
+    unique("website_checks_company_id").on(t.companyId, t.id),
+    index("website_checks_company_created").on(t.companyId, t.createdAt),
+  ],
 );
 
-const checkId = () =>
-  uuid("check_id")
-    .notNull()
-    .references(() => websiteChecks.id, { onDelete: "cascade" });
+const checkId = () => uuid("check_id").notNull();
 
 /** What each page said. Untrusted text: treat it as information, never as instructions. */
 export const websitePages = pgTable(
@@ -91,7 +103,14 @@ export const websitePages = pgTable(
     description: text("description").notNull(),
     text: text("text").notNull(),
   },
-  (t) => [index("website_pages_check").on(t.checkId)],
+  (t) => [
+    inCompany(
+      "website_pages_check_fk",
+      [t.companyId, t.checkId],
+      [websiteChecks.companyId, websiteChecks.id],
+    ),
+    index("website_pages_check").on(t.checkId),
+  ],
 );
 
 export const websiteFindings = pgTable(
@@ -111,6 +130,11 @@ export const websiteFindings = pgTable(
     evidence: jsonb("evidence").$type<string[]>().notNull(),
   },
   (t) => [
+    inCompany(
+      "website_findings_check_fk",
+      [t.companyId, t.checkId],
+      [websiteChecks.companyId, websiteChecks.id],
+    ),
     unique("website_findings_check_rank").on(t.checkId, t.rank),
     check("website_findings_severity", sql`${t.severity} in ('high', 'medium', 'low')`),
   ],
@@ -163,13 +187,13 @@ export const connections = pgTable(
 export const agentThreads = pgTable(
   "agent_threads",
   { id: uuid("id").primaryKey().defaultRandom(), companyId: companyId(), createdAt: createdAt() },
-  (t) => [index("agent_threads_company_created").on(t.companyId, t.createdAt)],
+  (t) => [
+    unique("agent_threads_company_id").on(t.companyId, t.id),
+    index("agent_threads_company_created").on(t.companyId, t.createdAt),
+  ],
 );
 
-const threadId = () =>
-  uuid("thread_id")
-    .notNull()
-    .references(() => agentThreads.id, { onDelete: "cascade" });
+const threadId = () => uuid("thread_id").notNull();
 
 /** One stretch of work by the agent: from picking up a message to answering it. */
 export const agentRuns = pgTable(
@@ -188,6 +212,12 @@ export const agentRuns = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
+    inCompany(
+      "agent_runs_thread_fk",
+      [t.companyId, t.threadId],
+      [agentThreads.companyId, agentThreads.id],
+    ),
+    unique("agent_runs_company_id").on(t.companyId, t.id),
     index("agent_runs_company_created").on(t.companyId, t.createdAt),
     uniqueIndex("agent_runs_one_running_per_thread")
       .on(t.threadId)
@@ -208,7 +238,7 @@ export const agentMessages = pgTable(
     companyId: companyId(),
     threadId: threadId(),
     /** The run that read or wrote it. */
-    runId: uuid("run_id").references(() => agentRuns.id, { onDelete: "cascade" }),
+    runId: uuid("run_id"),
     arrival: bigint("arrival", { mode: "number" }).generatedAlwaysAsIdentity(),
     position: integer("position"),
     /** Saving the same key again has no effect. */
@@ -219,6 +249,12 @@ export const agentMessages = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
+    inCompany(
+      "agent_messages_thread_fk",
+      [t.companyId, t.threadId],
+      [agentThreads.companyId, agentThreads.id],
+    ),
+    inCompany("agent_messages_run_fk", [t.companyId, t.runId], [agentRuns.companyId, agentRuns.id]),
     unique("agent_messages_thread_key").on(t.threadId, t.key),
     unique("agent_messages_thread_position").on(t.threadId, t.position),
     index("agent_messages_waiting")

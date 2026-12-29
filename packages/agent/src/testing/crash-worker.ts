@@ -9,8 +9,8 @@ import { startRuntime } from "@nilobot/runtime";
 import { z } from "zod";
 import { createAgentRun, createToolbox, defineTool, startDispatcher } from "../index.js";
 
-const [databaseUrl, logFile] = process.argv.slice(2);
-if (!databaseUrl || !logFile) throw new Error("Missing arguments");
+const [databaseUrl, adminUrl, logFile] = process.argv.slice(2);
+if (!databaseUrl || !adminUrl || !logFile) throw new Error("Missing arguments");
 
 const reach = (moment: string) => {
   appendFileSync(logFile, `${moment}\n`);
@@ -55,5 +55,5 @@ const agentRun = createAgentRun({
     }),
   ]),
 });
-const runtime = await startRuntime({ databaseUrl, workflows: [agentRun] });
+const runtime = await startRuntime({ databaseUrl: adminUrl, workflows: [agentRun] });
 await startDispatcher({ db, databaseUrl, runtime, agentRun });

@@ -30,7 +30,7 @@ export interface Gate {
 export function createGate(db: Db): Gate {
   /** Answers an idea that nobody answered yet. Null if someone did. */
   const answer = (companyId: CompanyId, ideaId: string, status: "doing" | "declined") =>
-    db.transaction(async (tx) => {
+    db.forCompany(companyId, async (tx) => {
       const [idea] = await tx
         .update(ideas)
         .set({ status, answeredAt: sql`now()` })
@@ -52,7 +52,7 @@ export function createGate(db: Db): Gate {
     status: "done" | "failed",
     detail: Record<string, unknown> = {},
   ) =>
-    db.transaction(async (tx) => {
+    db.forCompany(companyId, async (tx) => {
       await tx
         .update(ideas)
         .set({ status })

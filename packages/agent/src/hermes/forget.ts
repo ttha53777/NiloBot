@@ -8,7 +8,7 @@ import { and, eq } from "drizzle-orm";
  * are deleted with its containers.
  */
 export async function forgetHermesWork(db: Db, companyId: CompanyId): Promise<void> {
-  await db.transaction(async (tx) => {
+  await db.forCompany(companyId, async (tx) => {
     await tx.delete(agentThreads).where(eq(agentThreads.companyId, companyId));
     await tx.delete(ideas).where(eq(ideas.companyId, companyId));
     // That a question was asked stays in the log. Its text may hold something from the app.

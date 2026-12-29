@@ -64,6 +64,20 @@
       "when": 1798498821746,
       "tag": "0008_tough_sumo",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798568536362,
+      "tag": "0009_curly_killmonger",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798568572155,
+      "tag": "0010_company_isolation",
+      "breakpoints": true
     }
   ]
 }

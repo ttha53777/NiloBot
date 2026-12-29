@@ -58,7 +58,7 @@ let runtime: Runtime;
 beforeAll(async () => {
   database = await createTestDatabase();
   runtime = await startRuntime({
-    databaseUrl: database.url,
+    databaseUrl: database.adminUrl,
     workflows: [flaky, approval, record, slow, parallel],
     schedulePollMs: 200,
   });

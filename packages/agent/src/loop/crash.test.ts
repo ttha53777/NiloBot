@@ -16,12 +16,12 @@ it("finishes one answer after being killed while thinking, working and answering
   const dir = await mkdtemp(join(tmpdir(), "nilobot-agent-crash-"));
   const logFile = join(dir, "calls.log");
   const startWorker = (crashIn = "") =>
-    spawn(process.execPath, [script, database.url, logFile], {
+    spawn(process.execPath, [script, database.url, database.adminUrl, logFile], {
       env: { ...process.env, CRASH_IN: crashIn },
       stdio: ["ignore", "inherit", "inherit"],
     });
   const { db } = database;
-  const [company] = await db
+  const [company] = await database.admin
     .insert(companies)
     .values({ name: "Shop", websiteUrl: "shop.test" })
     .returning();
@@ -36,7 +36,8 @@ it("finishes one answer after being killed while thinking, working and answering
   }
   const worker = startWorker();
   await vi.waitFor(
-    async () => expect(await db.select().from(agentRuns)).toMatchObject([{ status: "done" }]),
+    async () =>
+      expect(await database.admin.select().from(agentRuns)).toMatchObject([{ status: "done" }]),
     { timeout: 20_000 },
   );
   worker.kill("SIGKILL");
@@ -52,7 +53,9 @@ it("finishes one answer after being killed while thinking, working and answering
   const calls = (await readFile(logFile, "utf8")).trim().split("\n");
   expect(calls).toEqual(["plan", "plan", "first", "second", "second", "answer", "answer"]);
   // The two interrupted model calls may have been charged, so their reservations still count.
-  const statuses = (await db.select().from(spendEntries)).map(({ status }) => status).sort();
+  const statuses = (await database.admin.select().from(spendEntries))
+    .map(({ status }) => status)
+    .sort();
   expect(statuses).toEqual(["reserved", "reserved", "settled", "settled"]);
 
   await database.close();
