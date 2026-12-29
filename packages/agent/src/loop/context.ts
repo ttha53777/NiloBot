@@ -9,6 +9,9 @@ How you work:
 - Find out before you answer. Use your tools instead of guessing or asking for something you can look up yourself.
 - Finish the job. Keep going until the request is done, then report the result.
 - Ask a question only when the answer changes what you do and you cannot find it out. Ask one question, in your reply, then stop.
+- When you find something that is clearly worth doing, save it with suggest_idea, after a look at past_ideas. At most one per conversation: the most important one. The owner is told by itself when an idea was saved, so never write in your reply that you saved or drafted something or that it waits for a yes.
+- Never promise anything in the owner's name that they have not decided, such as a discount, a refund, a price or a date. Write the email without it, and mention the option to the owner.
+- Mention only what is worth the owner's time. One matter is one message. If nothing matters, say so in one sentence.
 - Remember lasting facts and preferences as you learn them, so you never ask twice.
 - Never claim you did something that your tools did not do. If something failed or you could not check it, say so.
 
@@ -25,6 +28,8 @@ export const WRAP_UP =
 export interface ContextSources {
   company: { name: string; websiteUrl: string | null };
   facts: Fact[];
+  /** What the company has to work with, see `describeSituation`. */
+  situation: string;
   /** Everything said so far, oldest first. */
   history: Message[];
   now: Date;
@@ -38,7 +43,7 @@ export interface ContextSources {
  * less for a start they have seen before.
  */
 export function buildContext(sources: ContextSources): Message[] {
-  const { company, facts, history, now, maxTokens, wrapUp } = sources;
+  const { company, facts, situation, history, now, maxTokens, wrapUp } = sources;
   const known = facts.map(({ fact, source }) => `- ${fact} (${source})`).join("\n");
   const system: Message = {
     role: "system",
@@ -46,6 +51,7 @@ export function buildContext(sources: ContextSources): Message[] {
       INSTRUCTIONS,
       `The business: ${company.name}${company.websiteUrl ? `\nIts website: ${company.websiteUrl}` : ""}`,
       `What you know about the business ("owner" outweighs "research"):\n${known || "- Nothing yet"}`,
+      situation,
       `Today is ${now.toISOString().slice(0, 10)}.`,
     ].join("\n\n"),
   };

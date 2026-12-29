@@ -11,6 +11,8 @@ export type ModelRoutes = Record<TaskClass, ModelRoute>;
 
 export interface InferenceRequest {
   companyId: CompanyId;
+  /** The run it is for, so we know what a task cost. */
+  runId?: string;
   task: TaskClass;
   messages: Message[];
   tools?: ToolSpec[];
@@ -52,7 +54,7 @@ export function createInference({
   return {
     contextTokens: (task) => routes[task].contextTokens,
 
-    async run({ companyId, task, messages, tools = [], maxOutputTokens, signal, onText }) {
+    async run({ companyId, runId, task, messages, tools = [], maxOutputTokens, signal, onText }) {
       const route = routes[task];
       const inputTokens = estimateTokens([messages, tools]);
       // Some local servers cut off what does not fit without saying so.
@@ -66,6 +68,7 @@ export function createInference({
       const reservation = await budget.reserve({
         ...charge,
         purpose: `inference:${task}`,
+        runId,
         maxMicros: priceOf(route, inputTokens, maxOutputTokens),
       });
       if (reservation.status === "over-cap") return { status: "over-cap" };

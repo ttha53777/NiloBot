@@ -19,6 +19,7 @@ const TABLES = [
   "agent_messages",
   "company_facts",
   "ideas",
+  "demo_outbox",
   "audit_log",
 ];
 
@@ -46,6 +47,8 @@ function rowsFor(company: string, letter: string) {
     insert into company_facts (company_id, fact, source) values ('${company}', 'f', 'owner');
     insert into ideas (company_id, topic, noticed, evidence, why, action)
       values ('${company}', 't', 'n', 'e', 'w', '{}');
+    insert into demo_outbox (company_id, key, "to", subject, body)
+      values ('${company}', 'k', 't', 's', 'b');
     insert into audit_log (company_id, event, subject, detail)
       values ('${company}', 'research.asked', 's', '{}');`;
 }

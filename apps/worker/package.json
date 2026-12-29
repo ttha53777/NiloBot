@@ -14,6 +14,7 @@
     "start": "node --env-file-if-exists=../../.env dist/index.js",
     "check-website": "node --env-file-if-exists=../../.env dist/check-website.js",
     "chat": "node --env-file-if-exists=../../.env dist/chat.js",
+    "compare": "node --env-file-if-exists=../../.env dist/compare.js",
     "ideas": "node --env-file-if-exists=../../.env dist/ideas.js",
     "connect-app": "node --env-file-if-exists=../../.env dist/connect.js",
     "disconnect-app": "node --env-file-if-exists=../../.env dist/disconnect.js"

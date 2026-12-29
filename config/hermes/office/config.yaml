@@ -22,6 +22,9 @@ agent:
   # Hermes would save scheduled jobs without asking the owner and show nobody the result, and
   # connecting apps is up to NiloBot.
   disabled_toolsets: [web, browser, x_search, image_gen, video_gen, tts, cronjob, connections]
+  # Hermes has no limit by default. The demo needs about ten: this stops it from wandering.
+  max_turns: 25
+  budget_warning_ratio: 0.8 # Then it is told to wrap up.
   # At 80% of this it is told to wrap up. NiloBot stops it at 15 minutes, see `run.ts`.
   run_budget_seconds: 840
 

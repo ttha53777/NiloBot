@@ -80,9 +80,17 @@ Check a website in about 2 seconds and save the results (no AI yet):
 pnpm check-website example.com
 ```
 
-Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set the
-`HERMES_` values in `.env` first, with `HERMES_COMPANY="Olive & Ember"` and
-`HERMES_FILES=./config/hermes/demo`. The image takes several GB of disk:
+Try it on a made-up restaurant. Set `HERMES_FILES=./.data/demo` in `.env` and leave `HERMES_COMPANY` empty.
+Once a day NiloBot looks for something that matters, also when nobody asks. The review runs at 13:00 UTC, or
+when the worker starts after that:
+
+```sh
+pnpm worker                   # in one terminal
+pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
+```
+
+To use Hermes for it instead ([plan](docs/plans/hermes-mvp.md)), set the other `HERMES_` values too, with
+`HERMES_COMPANY="Olive & Ember"`. The image takes several GB of disk:
 
 ```sh
 docker compose --profile hermes up -d

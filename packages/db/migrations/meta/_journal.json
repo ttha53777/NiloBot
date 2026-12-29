@@ -78,6 +78,20 @@
       "when": 1798568572155,
       "tag": "0010_company_isolation",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798573029533,
+      "tag": "0011_bouncy_blue_blade",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798573945204,
+      "tag": "0012_worthless_blink",
+      "breakpoints": true
     }
   ]
 }

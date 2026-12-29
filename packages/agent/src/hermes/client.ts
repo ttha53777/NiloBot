@@ -19,8 +19,14 @@ export interface HermesRun {
 export type HermesEvent = { event: string; delta?: string; tool?: string };
 
 export interface HermesClient {
-  /** Repeating the same key and input returns the first run. */
-  start(request: { key: string; sessionId: string; input: string }): Promise<string>;
+  /** Repeating the same key, input and instructions returns the first run. */
+  start(request: {
+    key: string;
+    sessionId: string;
+    input: string;
+    /** From us, not from the owner. Only for this run. */
+    instructions?: string;
+  }): Promise<string>;
   /** Null if Hermes no longer knows the run. */
   find(runId: string): Promise<HermesRun | null>;
   /** Follows a run until it ends. Events can get lost, so `find` is what counts. */
@@ -57,8 +63,8 @@ export function createHermesClient({ url, key }: { url: string; key: string }): 
   const at = (runId: string, action = "") => `/${encodeURIComponent(runId)}${action}`;
 
   return {
-    async start({ key: idempotencyKey, sessionId, input }) {
-      const body = { input, session_id: sessionId };
+    async start({ key: idempotencyKey, sessionId, input, instructions }) {
+      const body = { input, session_id: sessionId, ...(instructions && { instructions }) };
       const run = (await post("", body, { "idempotency-key": idempotencyKey })) as {
         run_id?: string;
       };

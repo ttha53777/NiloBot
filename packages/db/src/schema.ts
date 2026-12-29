@@ -1,4 +1,4 @@
-import type { CompanyId, IdeaAction, Message, ModelUsage } from "@nilobot/core";
+import type { CompanyId, IdeaAction, Message, ModelUsage, Proof } from "@nilobot/core";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -62,10 +62,16 @@ export const spendEntries = pgTable(
     status: text("status", { enum: ["reserved", "settled", "released"] }).notNull(),
     /** The estimate while reserved, then the actual cost once settled. */
     amountMicros: bigint("amount_micros", { mode: "number" }).notNull(),
+    /**
+     * The run it was for, if we know. On purpose not a link: deleting a conversation must not delete
+     * what it cost, or the spending cap would forget it.
+     */
+    runId: uuid("run_id"),
     createdAt: createdAt(),
   },
   (t) => [
     unique("spend_entries_company_key").on(t.companyId, t.key),
+    index("spend_entries_company_run").on(t.companyId, t.runId),
     index("spend_entries_company_created").on(t.companyId, t.createdAt),
     check("spend_entries_amount_not_negative", sql`${t.amountMicros} >= 0`),
     check("spend_entries_status", sql`${t.status} in ('reserved', 'settled', 'released')`),
@@ -292,18 +298,46 @@ export const ideas = pgTable(
     why: text("why").notNull(),
     /** Exactly what happens on a yes. */
     action: jsonb("action").$type<IdeaAction>().notNull(),
-    /** `doing` that lasts means we crashed halfway, so nobody knows whether it happened. */
-    status: text("status", { enum: ["proposed", "declined", "doing", "done", "failed"] })
+    /**
+     * `done` has proof, and `failed` certainly did not happen. `unknown` may have happened, and so may
+     * a `doing` that lasts, because we crashed halfway. `with_owner` is advice the owner accepted.
+     */
+    status: text("status", {
+      enum: ["proposed", "declined", "doing", "done", "failed", "unknown", "with_owner"],
+    })
       .notNull()
       .default("proposed"),
+    /** The run that saved it, if we know. Not a link: an idea outlives its conversation. */
+    runId: uuid("run_id"),
+    /** Where to find what was done. */
+    proof: jsonb("proof").$type<Proof>(),
     createdAt: createdAt(),
     answeredAt: timestamp("answered_at", { withTimezone: true }),
   },
   (t) => [
     unique("ideas_company_topic").on(t.companyId, t.topic),
     index("ideas_company_status").on(t.companyId, t.status, t.createdAt),
-    check("ideas_status", sql`${t.status} in ('proposed', 'declined', 'doing', 'done', 'failed')`),
+    check(
+      "ideas_status",
+      sql`${t.status} in ('proposed', 'declined', 'doing', 'done', 'failed', 'unknown', 'with_owner')`,
+    ),
   ],
+);
+
+/** Emails of the made-up restaurant, which has no mailbox. No real company may use it. */
+export const demoOutbox = pgTable(
+  "demo_outbox",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    /** Saving the same key again has no effect. */
+    key: text("key").notNull(),
+    to: text("to").notNull(),
+    subject: text("subject").notNull(),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("demo_outbox_company_key").on(t.companyId, t.key)],
 );
 
 /** What NiloBot did. Only add to it, through @nilobot/audit. */
@@ -315,9 +349,11 @@ export const auditLog = pgTable(
     event: text("event", {
       enum: [
         "idea.declined",
+        "idea.accepted",
         "action.started",
         "action.finished",
         "action.failed",
+        "action.unknown",
         "research.asked",
       ],
     }).notNull(),

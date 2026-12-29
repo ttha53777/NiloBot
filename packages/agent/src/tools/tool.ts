@@ -12,6 +12,8 @@ export type ToolEffect = "read" | "internal" | "external";
 
 export interface ToolContext {
   companyId: CompanyId;
+  /** The run it belongs to, if we know. */
+  runId?: string;
   /** The same if the call runs again after a crash. */
   idempotencyKey: string;
   /** Aborts when the tool runs out of time or the run is cancelled. */
@@ -32,6 +34,11 @@ export interface Tool<Input = unknown> {
   effect: ToolEffect;
   /** What the owner sees while it runs, such as "Reading your website". */
   activity: string;
+  /**
+   * One sentence for the owner after the tool worked. We add it to the reply ourselves, because a model
+   * sometimes says that it did something it did not do.
+   */
+  tellOwner?: string;
   /** Leave out for tools that are always offered. */
   available?(situation: Situation): boolean | Promise<boolean>;
   /** Default 30 seconds. */
@@ -57,6 +64,11 @@ export interface Toolbox {
   find(name: string): Tool | null;
   /** Never throws because of the tool or the model: what went wrong is told to the model. */
   call(call: ToolCall, context: ToolContext): Promise<string>;
+  /**
+   * The reply as the owner gets it: with `tellOwner` of every tool that worked since the last reply, and
+   * without any that did not. `history` is everything before this reply.
+   */
+  announce(reply: string, history: Message[]): string;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -93,6 +105,16 @@ export function createToolbox(tools: Tool[]): Toolbox {
       return tool !== null && offered(tool, situation);
     },
     find,
+    announce(reply, history) {
+      const worked = toolsThatWorked(history);
+      let text = reply;
+      for (const { name, tellOwner } of tools) {
+        if (!tellOwner) continue;
+        text = text.replaceAll(tellOwner, "").trim();
+        if (worked.has(name)) text = `${text}\n\n${tellOwner}`.trim();
+      }
+      return text;
+    },
     async call({ name, arguments: json }, context) {
       const tool = find(name);
       if (!tool) return `Error: there is no tool called ${name}.`;
@@ -119,6 +141,24 @@ export function createToolbox(tools: Tool[]): Toolbox {
       }
     },
   };
+}
+
+/** By name, since the agent last finished a reply. */
+function toolsThatWorked(history: Message[]): Set<string> {
+  const lastReply = history.findLastIndex(
+    (message) => message.role === "assistant" && message.toolCalls.length === 0,
+  );
+  const names = new Map<string, string>();
+  const worked = new Set<string>();
+  for (const message of history.slice(lastReply + 1)) {
+    if (message.role === "assistant") {
+      for (const { id, name } of message.toolCalls) names.set(id, name);
+    }
+    if (message.role !== "tool" || message.text.startsWith("Error:")) continue;
+    const name = names.get(message.callId);
+    if (name) worked.add(name);
+  }
+  return worked;
 }
 
 /** Stops waiting even if the tool ignores its signal. */

@@ -4,3 +4,9 @@ export type IdeaAction =
   | { kind: "email_draft"; to: string; subject: string; body: string }
   /** Something only the owner can do. */
   | { kind: "advice"; text: string };
+
+/** Shows that something really happened, such as the ID of a draft that now exists. */
+export interface Proof {
+  where: "gmail" | "outbox";
+  id: string;
+}

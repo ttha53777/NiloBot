@@ -54,7 +54,9 @@ export interface LinkedApps {
   draftEmail(
     companyId: CompanyId,
     draft: { to: string; subject: string; body: string },
-  ): Promise<void>;
+  ): Promise<{ id: string }>;
+  /** Whether the owner connected Gmail and agreed to drafts. */
+  canDraftEmail(companyId: CompanyId): Promise<boolean>;
   /** False when the company had not connected it. */
   disconnect(companyId: CompanyId, app: GoogleAppName): Promise<boolean>;
 }
@@ -73,6 +75,10 @@ export function createLinkedApps({
   const accountOf = (companyId: CompanyId, app: GoogleAppName) =>
     connections.secret(key(companyId, app));
   const userId = (companyId: CompanyId) => companyId;
+
+  /** Whoever connected before drafts existed agreed to reading only. */
+  const canDraftEmail = async (companyId: CompanyId) =>
+    (await connections.consent(key(companyId, "gmail"))) === consentText("gmail");
 
   async function save(companyId: CompanyId, app: GoogleAppName, accountId: string) {
     const before = await accountOf(companyId, app);
@@ -131,19 +137,21 @@ export function createLinkedApps({
         ...(signal && { signal }),
       });
     },
+    canDraftEmail,
     async draftEmail(companyId, { to, subject, body }) {
-      const connection = key(companyId, "gmail");
-      const connectedAccountId = await connections.secret(connection);
-      // Whoever connected before drafts existed agreed to reading only.
-      if (!connectedAccountId || (await connections.consent(connection)) !== consentText("gmail")) {
+      const connectedAccountId = await accountOf(companyId, "gmail");
+      if (!connectedAccountId || !(await canDraftEmail(companyId))) {
         throw new NotConnectedError("Gmail is not connected for writing drafts.");
       }
-      await composio.execute(CREATE_DRAFT, {
+      const answer = await composio.execute(CREATE_DRAFT, {
         connectedAccountId,
         userId: userId(companyId),
         version: googleApps.gmail.version,
         arguments: { recipient_email: to, subject, body, is_html: false },
       });
+      const id = draftIdIn(answer);
+      if (!id) throw new Error("Gmail did not say which draft it made");
+      return { id };
     },
     async disconnect(companyId, app) {
       const accountId = await accountOf(companyId, app);
@@ -154,4 +162,11 @@ export function createLinkedApps({
       return true;
     },
   };
+}
+
+/** Composio passes on Gmail's answer, for some versions inside `response_data`. */
+function draftIdIn(answer: unknown): string | null {
+  const data = answer as { id?: unknown; response_data?: { id?: unknown } } | null;
+  const id = data?.id ?? data?.response_data?.id;
+  return typeof id === "string" && id ? id : null;
 }

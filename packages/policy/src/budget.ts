@@ -16,6 +16,8 @@ export interface ReserveRequest extends SpendRef {
   purpose: string;
   /** The most this could cost, in millionths of a US dollar. */
   maxMicros: number;
+  /** The run it is for, so we can tell what a task cost. */
+  runId?: string | null | undefined;
 }
 
 export type ReserveResult =
@@ -31,6 +33,11 @@ export interface Budget {
   settle(ref: SpendRef, actualMicros: number): Promise<void>;
   /** Gives a reservation back. Only call this when certain that nothing was charged. */
   release(ref: SpendRef): Promise<void>;
+  /**
+   * What a run cost so far, in millionths of a US dollar. What is not settled counts as the most it
+   * could be.
+   */
+  spentOn(companyId: CompanyId, runId: string): Promise<number>;
 }
 
 /**
@@ -39,7 +46,7 @@ export interface Budget {
  */
 export function createBudget(db: Db): Budget {
   return {
-    async reserve({ companyId, key, purpose, maxMicros }) {
+    async reserve({ companyId, key, purpose, maxMicros, runId = null }) {
       assertAmount(maxMicros);
       return db.forCompany(companyId, async (tx): Promise<ReserveResult> => {
         // The row lock makes reservations for one company take turns, so two tasks cannot
@@ -71,7 +78,7 @@ export function createBudget(db: Db): Budget {
         const remainingMicros = Math.max(0, company.cap - (spent?.total ?? 0));
         if (maxMicros > remainingMicros) return { status: "over-cap", remainingMicros };
 
-        const entry = { purpose, status: "reserved", amountMicros: maxMicros } as const;
+        const entry = { purpose, status: "reserved", amountMicros: maxMicros, runId } as const;
         await tx
           .insert(spendEntries)
           .values({ companyId, key, ...entry })
@@ -91,6 +98,21 @@ export function createBudget(db: Db): Budget {
     async release(ref) {
       await finish(db, ref, { status: "released" });
     },
+
+    spentOn: (companyId, runId) =>
+      db.forCompany(companyId, async (tx) => {
+        const [spent] = await tx
+          .select({ total: sql`coalesce(sum(${spendEntries.amountMicros}), 0)`.mapWith(Number) })
+          .from(spendEntries)
+          .where(
+            and(
+              eq(spendEntries.companyId, companyId),
+              eq(spendEntries.runId, runId),
+              ne(spendEntries.status, "released"),
+            ),
+          );
+        return spent?.total ?? 0;
+      }),
   };
 }
 

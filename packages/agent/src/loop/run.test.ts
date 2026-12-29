@@ -16,7 +16,13 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { remember } from "../tools/remember.js";
 import { createToolbox, defineTool } from "../tools/tool.js";
-import { postMessage, readHistory, startThread, type ThreadRef } from "./conversation.js";
+import {
+  onlyRunningRun,
+  postMessage,
+  readHistory,
+  startThread,
+  type ThreadRef,
+} from "./conversation.js";
 import { startDispatcher } from "./dispatch.js";
 import { followThread, type LiveEvent } from "./live.js";
 import { createAgentRun, groupCalls } from "./run.js";
@@ -108,6 +114,7 @@ beforeAll(async () => {
         run: hidden,
       }),
     ]),
+    situation: () => Promise.resolve("Connected apps: none"),
     limits: { maxTurns: 4 },
   });
   runtime = await startRuntime({ databaseUrl: database.adminUrl, workflows: [agentRun] });
@@ -321,4 +328,28 @@ it("groups neighbouring reads", () => {
   const [read, write] = [{ readOnly: true }, { readOnly: false }];
   expect(groupCalls([read, read, write, write, read])).toEqual([[0, 1], [2], [3], [4]]);
   expect(groupCalls([])).toEqual([]);
+});
+
+it("tells the model what the company has, and charges every call to the run", async () => {
+  let system = "";
+  model = (request) => {
+    system = request.messages[0]!.role === "system" ? request.messages[0]!.text : "";
+    return last(request).role === "user" ? { toolCalls: [use("look_up")] } : { text: "42" };
+  };
+  await say("What is it?");
+  const [run] = await settled();
+  expect(system).toContain("Connected apps: none");
+  // Two calls of one cent.
+  expect(await createBudget(database.db).spentOn(companyId, run!.id)).toBe(20_000);
+});
+
+it("knows which run is going on only when there is exactly one", async () => {
+  const start = () =>
+    database.admin.insert(agentRuns).values({ companyId, threadId: thread.threadId }).returning();
+  expect(await onlyRunningRun(database.db, companyId)).toBeNull();
+  const [run] = await start();
+  expect(await onlyRunningRun(database.db, companyId)).toBe(run!.id);
+  thread = await startThread(database.db, companyId);
+  await start();
+  expect(await onlyRunningRun(database.db, companyId)).toBeNull();
 });

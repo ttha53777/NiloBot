@@ -15,6 +15,7 @@ const budget = {
   reserve: vi.fn<Budget["reserve"]>(),
   settle: vi.fn<Budget["settle"]>(),
   release: vi.fn<Budget["release"]>(),
+  spentOn: vi.fn<Budget["spentOn"]>(),
 };
 const companyId = parseCompanyId("00000000-0000-4000-8000-000000000000");
 const hello: Message = { role: "user", text: "Hello" };
@@ -216,4 +217,14 @@ it("never lets a hosted model's provider train on prompts", () => {
   for (const { extraBody } of Object.values(routesFromEnv({ OPENROUTER_API_KEY: "key" }))) {
     expect(extraBody).toMatchObject({ provider: { data_collection: "deny" } });
   }
+});
+
+it("tries again when credit is only held by requests in progress, but not when it is gone", async () => {
+  const refuse = (message: string) => json(402, { error: { code: 402, message } });
+  answer = refuse("This request would exceed your credits given your current in-flight requests.");
+  await expect(run()).rejects.toThrow("in-flight");
+  answer = refuse("Insufficient credits");
+  expect(await run()).toMatchObject({ status: "failed" });
+  // Nothing was charged either time.
+  expect(budget.release).toHaveBeenCalledTimes(2);
 });

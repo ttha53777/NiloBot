@@ -7,6 +7,7 @@ const build = (history: Message[], change: Partial<ContextSources> = {}) =>
   buildContext({
     company: { name: "Ada's Shop", websiteUrl: "shop.test" },
     facts: [],
+    situation: "Connected apps: none",
     history,
     now: new Date("2026-12-28T10:00:00Z"),
     maxTokens: 50_000,
@@ -27,7 +28,13 @@ it("starts with who it works for and what it knows", () => {
     facts: [{ fact: "Closed on Mondays", source: "owner" }],
   });
   expect(system!.role).toBe("system");
-  for (const text of ["Ada's Shop", "shop.test", "- Closed on Mondays (owner)", "2026-12-28"]) {
+  for (const text of [
+    "Ada's Shop",
+    "shop.test",
+    "- Closed on Mondays (owner)",
+    "2026-12-28",
+    "Connected apps: none",
+  ]) {
     expect(system).toHaveProperty("text", expect.stringContaining(text));
   }
   expect(rest).toEqual([user("Hi")]);

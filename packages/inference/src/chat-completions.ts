@@ -226,7 +226,9 @@ function addReasoning(parts: ReasoningPart[], next: ReasoningPart): void {
 const asText = (value: unknown) => (typeof value === "string" ? value : "");
 
 export function httpError(status: number, message: string): ModelError {
-  const busy = status === 429 || status === 503;
+  // OpenRouter holds back credit for requests in progress, and gives the rest back when they end.
+  const held = status === 402 && /in-flight/i.test(message);
+  const busy = status === 429 || status === 503 || held;
   const refused = status < 500 && status !== 408;
   return new ModelError(`${status}: ${message}`, {
     retryable: busy || !refused,

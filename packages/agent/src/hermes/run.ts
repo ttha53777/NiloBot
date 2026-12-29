@@ -1,4 +1,4 @@
-import type { Message, ModelUsage } from "@nilobot/core";
+import type { CompanyId, Message, ModelUsage } from "@nilobot/core";
 import type { Db } from "@nilobot/db";
 import {
   priceOf,
@@ -18,6 +18,8 @@ export interface HermesOptions {
   /** The model behind Hermes, to work out what a run cost. */
   routeFor: ModelServerOptions["routeFor"];
   overCapSince: ModelServer["overCapSince"];
+  /** What the company has to work with, see `describeSituation`. */
+  situation: (companyId: CompanyId) => Promise<string>;
   maxMs?: number;
 }
 
@@ -42,7 +44,7 @@ type Outcome = { text: string; run?: HermesRun } | { text: string; failure: stri
  * workflow name (ADR-0005).
  */
 export function createHermesRun(options: HermesOptions) {
-  const { db, hermes, routeFor, overCapSince, maxMs = DEFAULT_MAX_MS } = options;
+  const { db, hermes, routeFor, overCapSince, situation, maxMs = DEFAULT_MAX_MS } = options;
 
   return defineWorkflow("hermes-run", async (ctx, { threadId, messageId }: AgentRunInput) => {
     const { companyId } = ctx;
@@ -104,7 +106,10 @@ export function createHermesRun(options: HermesOptions) {
           "start",
           async () => {
             const input = unanswered(await readHistory(db, thread));
-            return hermes.start({ key, sessionId: threadId, input });
+            // If this changed since a failed attempt that did arrive, Hermes refuses the repeat, and
+            // the owner is told that it did not work.
+            const instructions = await situation(companyId);
+            return hermes.start({ key, sessionId: threadId, input, instructions });
           },
           { maxAttempts: 8 }, // About two minutes, enough for the container to restart.
         );

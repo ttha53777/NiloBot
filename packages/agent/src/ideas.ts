@@ -20,13 +20,16 @@ export interface Idea extends NewIdea {
 export type IdeaStatus = (typeof ideas.$inferSelect)["status"];
 
 export interface Ideas {
-  suggest(companyId: CompanyId, idea: NewIdea): Promise<"saved" | "known" | "too-many">;
+  /** With `runId`, a run can save only one. Repeating the same one is fine. */
+  suggest(
+    companyId: CompanyId,
+    idea: NewIdea,
+    runId?: string,
+  ): Promise<"saved" | "known" | "too-many" | "one-per-run">;
   /** Newest first. */
   past(companyId: CompanyId): Promise<{ topic: string; noticed: string; status: IdeaStatus }[]>;
   /** The oldest one in this state. */
   next(companyId: CompanyId, status: IdeaStatus): Promise<Idea | null>;
-  /** After telling the owner that it was cut off halfway. */
-  giveUp(companyId: CompanyId, ideaId: string): Promise<void>;
 }
 
 /** More than this waiting would overwhelm the owner. */
@@ -38,8 +41,15 @@ export function createIdeas(db: Db): Ideas {
     and(eq(ideas.companyId, companyId), eq(ideas.status, status));
 
   return {
-    async suggest(companyId, idea) {
+    async suggest(companyId, idea, runId) {
       return db.forCompany(companyId, async (tx) => {
+        if (runId) {
+          const [mine] = await tx
+            .select({ topic: ideas.topic })
+            .from(ideas)
+            .where(and(eq(ideas.companyId, companyId), eq(ideas.runId, runId)));
+          if (mine) return mine.topic === idea.topic ? "saved" : "one-per-run";
+        }
         const [waiting] = await tx
           .select({ count: count() })
           .from(ideas)
@@ -47,7 +57,7 @@ export function createIdeas(db: Db): Ideas {
         if ((waiting?.count ?? 0) >= MAX_WAITING) return "too-many";
         const saved = await tx
           .insert(ideas)
-          .values({ companyId, ...idea })
+          .values({ companyId, runId, ...idea })
           .onConflictDoNothing()
           .returning({ id: ideas.id });
         return saved.length > 0 ? "saved" : "known";
@@ -79,14 +89,6 @@ export function createIdeas(db: Db): Ideas {
           .limit(1),
       );
       return idea ?? null;
-    },
-    async giveUp(companyId, ideaId) {
-      await db.forCompany(companyId, (tx) =>
-        tx
-          .update(ideas)
-          .set({ status: "failed" })
-          .where(and(inState(companyId, "doing"), eq(ideas.id, ideaId))),
-      );
     },
   };
 }

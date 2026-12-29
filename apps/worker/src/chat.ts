@@ -53,7 +53,11 @@ const live = await followThread(databaseUrl, thread.threadId, (event) => {
 async function finish(): Promise<void> {
   const last = (await readHistory(db, thread)).at(-1);
   if (last?.role === "assistant" && last.text !== shown) {
-    process.stdout.write(shown ? `\n${last.text}` : last.text);
+    // What was added at the end comes on its own, so the reply is not printed twice.
+    const isLonger = shown && last.text.startsWith(shown);
+    process.stdout.write(
+      isLonger ? last.text.slice(shown.length) : shown ? `\n${last.text}` : last.text,
+    );
   }
   shown = "";
   waiting = false;

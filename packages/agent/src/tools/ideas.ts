@@ -71,12 +71,15 @@ export const ideaTools = (ideas: Ideas) => [
     }),
     effect: "internal",
     activity: "Writing down an idea",
-    run: async (idea, { companyId }) => {
-      switch (await ideas.suggest(companyId, idea)) {
+    tellOwner: "I have saved one idea for you. It is waiting for your yes or no.",
+    run: async (idea, { companyId, runId }) => {
+      switch (await ideas.suggest(companyId, idea, runId)) {
         case "saved":
           return "Saved. The owner will see it. Nothing has been done yet.";
         case "known":
           throw new ToolError("This topic was suggested before. Do not suggest it again.");
+        case "one-per-run":
+          throw new ToolError("You already saved one idea now. Mention the rest in your reply.");
         case "too-many":
           throw new ToolError("The owner has enough ideas waiting. Suggest nothing for now.");
       }

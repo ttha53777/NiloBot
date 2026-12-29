@@ -7,6 +7,7 @@ export { createIdeas, type Idea, type Ideas } from "./ideas.js";
 export { createHermesRun, type HermesOptions } from "./hermes/run.js";
 export {
   forgetConversationsThatUsed,
+  onlyRunningRun,
   postMessage,
   readHistory,
   startThread,
@@ -14,10 +15,18 @@ export {
 } from "./loop/conversation.js";
 export { startDispatcher } from "./loop/dispatch.js";
 export { followThread, type LiveEvent } from "./loop/live.js";
-export { createAgentRun, type AgentOptions, type RunLimits } from "./loop/run.js";
+export {
+  createAgentRun,
+  type AgentOptions,
+  type AgentRunInput,
+  type RunLimits,
+} from "./loop/run.js";
+export { createDailyReview } from "./review.js";
+export { describeSituation } from "./situation.js";
 export { companyFactsTool } from "./tools/company-facts.js";
 export { ideaTools } from "./tools/ideas.js";
 export { appToolNames, connectedAppTools } from "./tools/connected-apps.js";
+export { recordsTool } from "./tools/records.js";
 export { researchTool } from "./tools/research.js";
 export { remember } from "./tools/remember.js";
 export {

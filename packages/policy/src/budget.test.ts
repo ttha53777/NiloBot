@@ -87,3 +87,16 @@ it("rejects invalid amounts and settling what was never reserved", async () => {
   await expect(reserve("a", NaN)).rejects.toThrow("whole");
   await expect(budget.settle({ companyId, key: "a" }, 1)).rejects.toThrow("not reserved");
 });
+
+it("adds up what one run cost: settled at the real price, and open at the most it could be", async () => {
+  const runId = "00000000-0000-4000-8000-000000000001";
+  const charge = (key: string, maxMicros: number, run?: string) =>
+    budget.reserve({ companyId, key, purpose: "inference", maxMicros, runId: run });
+  await charge("a", 30, runId);
+  await budget.settle({ companyId, key: "a" }, 10);
+  await charge("b", 20, runId);
+  await charge("c", 5, runId);
+  await budget.release({ companyId, key: "c" });
+  await charge("d", 7);
+  expect(await budget.spentOn(companyId, runId)).toBe(30);
+});

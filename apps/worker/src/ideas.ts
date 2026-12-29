@@ -3,9 +3,10 @@ import { createInterface } from "node:readline/promises";
 import { createIdeas, type Idea } from "@nilobot/agent";
 import type { IdeaAction } from "@nilobot/core";
 import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
-import { createGate } from "@nilobot/policy";
-import { carryOut } from "./actions.js";
+import { createGate, type Outcome } from "@nilobot/policy";
+import { actionHandlers } from "./actions.js";
 import { findOrAddCompany } from "./company.js";
+import { isDemoCompany } from "./demo.js";
 
 const company = process.argv[2]?.trim();
 const databaseUrl = process.env["DATABASE_URL"];
@@ -25,12 +26,13 @@ try {
   const { db } = database;
   const companyId = await findOrAddCompany(db, company);
   const ideas = createIdeas(db);
-  const gate = createGate(db);
+  const isMadeUp = isDemoCompany(company, process.env);
+  const gate = createGate(db, actionHandlers(db, { env: process.env, isMadeUp }));
 
   for (let idea; (idea = await ideas.next(companyId, "doing"));) {
     console.log(`\nI was interrupted while working on this: ${idea.noticed}`);
     console.log("It may or may not be done. Please check, because I will not repeat it.");
-    await ideas.giveUp(companyId, idea.id);
+    await gate.giveUp(companyId, idea.id);
   }
 
   let idea = await ideas.next(companyId, "proposed");
@@ -43,16 +45,9 @@ try {
       await gate.decline(companyId, idea.id);
       console.log("Fine. I will not suggest this again.");
     } else {
-      const outcome = await gate.carryOut(companyId, idea.id, (action) =>
-        carryOut(db, companyId, action),
-      );
-      if (outcome.status === "done") console.log(outcome.result);
-      if (outcome.status === "answered") console.log("This was already answered.");
-      if (outcome.status === "failed") {
-        console.log(
-          "That went wrong. It may still have happened, so check before you do it yourself.",
-        );
-      }
+      const outcome = await gate.carryOut(companyId, idea.id);
+      console.log(report(outcome));
+      if (outcome.status === "blocked") break; // It stays first in line.
     }
     idea = await ideas.next(companyId, "proposed");
   }
@@ -62,6 +57,25 @@ try {
 } finally {
   input.close();
   await database.close();
+}
+
+function report(outcome: Outcome): string {
+  switch (outcome.status) {
+    case "done":
+      return outcome.proof.where === "gmail"
+        ? "Done. The draft is in your Gmail. Nothing was sent."
+        : `Done. The draft is in the demo outbox (${outcome.proof.id}). Nothing was sent.`;
+    case "with-owner":
+      return "Good. I will leave it with you.";
+    case "blocked":
+      return `Not yet. ${outcome.needs} The idea stays open.`;
+    case "failed":
+      return "That did not work, and nothing was changed. You can still do it yourself.";
+    case "unknown":
+      return "Something went wrong halfway. It may have happened, so check before you do it yourself.";
+    case "answered":
+      return "This was already answered.";
+  }
 }
 
 async function ask(): Promise<"yes" | "no" | "later"> {

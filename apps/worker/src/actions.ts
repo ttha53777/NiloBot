@@ -1,22 +1,60 @@
-import { NotConnectedError } from "@nilobot/capabilities";
-import type { CompanyId, IdeaAction } from "@nilobot/core";
+// How NiloBot does what the owner said yes to. Only the policy gate calls these (ADR-0013).
+import {
+  ComposioError,
+  createDemoOutbox,
+  NotConnectedError,
+  type LinkedApps,
+} from "@nilobot/capabilities";
 import type { Db } from "@nilobot/db";
+import { NotDone, type ActionHandlers } from "@nilobot/policy";
 import { openApps } from "./apps.js";
 
-/** Does what the owner said yes to. Only the policy gate may call this. */
-export async function carryOut(db: Db, companyId: CompanyId, action: IdeaAction): Promise<string> {
-  switch (action.kind) {
-    case "email_draft":
-      if (process.env["ENCRYPTION_KEY"] && process.env["COMPOSIO_API_KEY"]) {
-        try {
-          await openApps(db, process.env).google().draftEmail(companyId, action);
-          return "Done. The draft is in your Gmail. Nothing was sent.";
-        } catch (error) {
-          if (!(error instanceof NotConnectedError)) throw error;
-        }
+type EmailHandler = ActionHandlers["email_draft"];
+
+/** `isMadeUp` is for the made-up restaurant only: its emails go to an outbox of our own. */
+export function actionHandlers(
+  db: Db,
+  { env, isMadeUp }: { env: NodeJS.ProcessEnv; isMadeUp: boolean },
+): ActionHandlers {
+  if (isMadeUp) return { email_draft: outboxHandler(db) };
+  const canConnect = Boolean(env["ENCRYPTION_KEY"] && env["COMPOSIO_API_KEY"]);
+  return { email_draft: gmailHandler(canConnect ? openApps(db, env).google() : null) };
+}
+
+function outboxHandler(db: Db): EmailHandler {
+  const outbox = createDemoOutbox(db);
+  return {
+    missing: () => Promise.resolve(null),
+    async perform(companyId, action, key) {
+      return { where: "outbox", id: (await outbox.save(companyId, key, action)).id };
+    },
+  };
+}
+
+/** `google` is null when this installation cannot connect Gmail at all. */
+export function gmailHandler(
+  google: Pick<LinkedApps, "canDraftEmail" | "draftEmail"> | null,
+): EmailHandler {
+  return {
+    async missing(companyId) {
+      if (await google?.canDraftEmail(companyId)) return null;
+      return "I need your Gmail to save this as a draft. Connect it, again if you did before, and then say yes.";
+    },
+    async perform(companyId, action) {
+      if (!google) throw new NotDone("Gmail is not connected");
+      try {
+        return { where: "gmail", id: (await google.draftEmail(companyId, action)).id };
+      } catch (error) {
+        if (wasRefused(error)) throw new NotDone("Gmail refused the draft", { cause: error });
+        throw error;
       }
-      return "I cannot write drafts in your email yet, so please copy the text above. Connect Gmail, again if you did before, to let me.";
-    case "advice":
-      return "Good. I will leave it with you.";
-  }
+    },
+  };
+}
+
+/** Turned away before anything was made. A timeout, a server error or a failed tool is not that. */
+function wasRefused(error: unknown): boolean {
+  if (error instanceof NotConnectedError) return true;
+  if (!(error instanceof ComposioError) || error.status === null) return false;
+  return error.status >= 400 && error.status < 500 && error.status !== 408;
 }

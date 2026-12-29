@@ -17,6 +17,7 @@ export {
 } from "./composio/apps.js";
 export { ComposioError, createComposio, type Composio } from "./composio/client.js";
 export { createLinkedApps, NotConnectedError, type LinkedApps } from "./composio/linked-apps.js";
+export { createDemoOutbox, type DemoOutbox, type EmailDraft } from "./demo-outbox.js";
 export {
   appLabel,
   combineApps,

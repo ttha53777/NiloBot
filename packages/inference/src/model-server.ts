@@ -48,6 +48,8 @@ export interface ModelServerOptions {
   budget: Budget;
   /** Asked for every request, because it depends on what the company has connected by then. */
   routeFor: (companyId: CompanyId) => Promise<ModelRoute>;
+  /** Which run a request is for. Null when that is unclear. */
+  runFor: (companyId: CompanyId) => Promise<string | null>;
   /** The company also pays. */
   clients: ServerClient[];
   port: number;
@@ -56,6 +58,7 @@ export interface ModelServerOptions {
 export async function startModelServer({
   budget,
   routeFor,
+  runFor,
   clients,
   port,
 }: ModelServerOptions): Promise<ModelServer> {
@@ -95,6 +98,7 @@ export async function startModelServer({
     const reservation = await budget.reserve({
       ...charge,
       purpose: "inference:hermes",
+      runId: await runFor(companyId),
       maxMicros: priceOf(route, inputTokens, body.max_tokens),
     });
     if (reservation.status === "over-cap") {

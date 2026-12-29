@@ -1,4 +1,4 @@
-import type { Message } from "@nilobot/core";
+import type { CompanyId, Message } from "@nilobot/core";
 import { companies, type Db } from "@nilobot/db";
 import type { Inference } from "@nilobot/inference";
 import type { Memory } from "@nilobot/memory";
@@ -21,6 +21,8 @@ export interface AgentOptions {
   inference: Inference;
   memory: Memory;
   toolbox: Toolbox;
+  /** What the company has to work with, see `describeSituation`. */
+  situation: (companyId: CompanyId) => Promise<string>;
   limits?: Partial<RunLimits>;
 }
 
@@ -56,7 +58,14 @@ type Turn = { ended: true } | { ended: false; tools: { readOnly: boolean }[] };
  * Runs in progress survive deploys, so keep the order of steps the same, or register a new
  * workflow name (ADR-0005). Instructions, tools and models may change freely.
  */
-export function createAgentRun({ db, inference, memory, toolbox, limits }: AgentOptions) {
+export function createAgentRun({
+  db,
+  inference,
+  memory,
+  toolbox,
+  situation,
+  limits,
+}: AgentOptions) {
   const { maxTurns, maxCostMicros, maxMs } = { ...DEFAULT_LIMITS, ...limits };
 
   return defineWorkflow("agent-run", async (ctx, { threadId, messageId }: AgentRunInput) => {
@@ -87,6 +96,7 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
         const messages = buildContext({
           company: company!,
           facts: await memory.facts(companyId),
+          situation: await situation(companyId),
           history,
           now: new Date(),
           maxTokens: Math.min(MAX_CONTEXT_TOKENS, room - maxOutputTokens - toolRoom),
@@ -96,6 +106,7 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
         feed.send({ type: "thinking" });
         const result = await inference.run({
           companyId,
+          runId,
           task: "reasoning",
           messages,
           tools, // Also when wrapping up: providers want them if history has calls.
@@ -116,7 +127,11 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
         }
         const { message, usage } = result;
         const ignoresLimit = wrapUp && message.toolCalls.length > 0;
-        const content = ignoresLimit ? say(message.text.trim() || OUT_OF_TIME) : message;
+        const answer = ignoresLimit ? say(message.text.trim() || OUT_OF_TIME) : message;
+        const content =
+          answer.toolCalls.length === 0
+            ? { ...answer, text: toolbox.announce(answer.text, history) }
+            : answer;
         const reply = { key: replyKey(turn), content, usage, mustEnd: wrapUp };
         return (await store.saveReply(runId, reply)) ? { ended: true } : toTurn(content);
       });
@@ -135,7 +150,7 @@ export function createAgentRun({ db, inference, memory, toolbox, limits }: Agent
         const history = await readHistory(db, { companyId, threadId });
         const text =
           !tool || (await toolbox.offers(call.name, { companyId, history }))
-            ? await toolbox.call(call, { companyId, idempotencyKey, signal })
+            ? await toolbox.call(call, { companyId, runId, idempotencyKey, signal })
             : `Error: ${call.name} is not open. Open the task it belongs to first.`;
         await store.saveToolResult(runId, key, call.id, text);
       });

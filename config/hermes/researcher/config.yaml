@@ -14,6 +14,8 @@ platform_toolsets:
   api_server: [web, browser, terminal, file, code_execution, vision, skills, todo, delegation]
 
 agent:
+  max_turns: 25
+  budget_warning_ratio: 0.8
   # At 80% of this it is told to wrap up. NiloBot stops it at 6 minutes, see `research.ts`.
   run_budget_seconds: 330
 

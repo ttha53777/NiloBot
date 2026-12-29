@@ -26,6 +26,7 @@ const { db } = connect(databaseUrl);
 const agentRun = createAgentRun({
   db,
   memory: createMemory(db),
+  situation: () => Promise.resolve(""),
   inference: createInference({
     budget: createBudget(db),
     routes: { reasoning: route, fast: route },

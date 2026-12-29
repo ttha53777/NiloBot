@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PublicFetch } from "@nilobot/capabilities";
-import { parseCompanyId } from "@nilobot/core";
+import { parseCompanyId, type Message } from "@nilobot/core";
 import { companies } from "@nilobot/db";
 import { createTestDatabase } from "@nilobot/db/testing";
 import { expect, it, vi } from "vitest";
@@ -101,4 +101,27 @@ it("reads only the company's own website", async () => {
   );
   expect(nothing).toContain("do not know of a website");
   await database.close();
+});
+
+const NOTE = "One idea is waiting for you.";
+const using = (id: string, name = "test"): Message => ({
+  role: "assistant",
+  text: "",
+  toolCalls: [{ id, name, arguments: "{}" }],
+});
+const answered = (callId: string, text = "Saved"): Message => ({ role: "tool", callId, text });
+
+it("tells the owner what a tool did only when it worked, whatever the model says", () => {
+  const toolbox = createToolbox([tool(() => Promise.resolve(), { tellOwner: NOTE })]);
+  const user: Message = { role: "user", text: "Look around" };
+  const worked = [user, using("a"), answered("a")];
+  const failed = [user, using("a"), answered("a", "Error: known")];
+
+  expect(toolbox.announce("All good.", worked)).toBe(`All good.\n\n${NOTE}`);
+  expect(toolbox.announce(`All good. ${NOTE}`, worked)).toBe(`All good.\n\n${NOTE}`);
+  expect(toolbox.announce(`All good. ${NOTE}`, failed)).toBe("All good.");
+  expect(toolbox.announce(`All good. ${NOTE}`, [user])).toBe("All good.");
+  // Said before, so not again. The same call ID can come back in a later piece of work.
+  const later = [...worked, { role: "assistant", text: NOTE, toolCalls: [] } as Message, user];
+  expect(toolbox.announce("Hello.", later)).toBe("Hello.");
 });

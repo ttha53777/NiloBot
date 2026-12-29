@@ -1,15 +1,19 @@
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   companyFactsTool,
   connectedAppTools,
   createHermesClient,
   createIdeas,
   createToolbox,
+  describeSituation,
   ideaTools,
+  onlyRunningRun,
   remember,
   researchTool,
   startToolServer,
 } from "@nilobot/agent";
-import { startPublicProxy } from "@nilobot/capabilities";
+import { appLabel, startPublicProxy } from "@nilobot/capabilities";
 import type { CompanyId } from "@nilobot/core";
 import { connections, type Db } from "@nilobot/db";
 import { hermesRoute, startModelServer, type ModelRoute } from "@nilobot/inference";
@@ -18,10 +22,12 @@ import type { Budget } from "@nilobot/policy";
 import { eq } from "drizzle-orm";
 import { openApps } from "./apps.js";
 import { findOrAddCompany } from "./company.js";
+import { recordNames, usesDemo } from "./demo.js";
 
+/** Where `HERMES_FILES` counts from, as in docker-compose.yml. */
+const root = fileURLToPath(new URL("../../../", import.meta.url));
 const OFFICE_URL = "http://127.0.0.1:8642";
 const RESEARCHER_URL = "http://127.0.0.1:8643";
-const MADE_UP_FILES = "./config/hermes/demo";
 // Also in config/hermes.
 const MODEL_PORT = 8650;
 const TOOLS_PORT = 8651;
@@ -37,7 +43,14 @@ export async function openHermes(
     budget,
     privateRoute,
     env,
-  }: { budget: Budget; privateRoute: ModelRoute; env: NodeJS.ProcessEnv },
+    alwaysPaid = false,
+  }: {
+    budget: Budget;
+    privateRoute: ModelRoute;
+    env: NodeJS.ProcessEnv;
+    /** Uses the paid model for the made-up restaurant too. */
+    alwaysPaid?: boolean;
+  },
 ) {
   const company = env["HERMES_COMPANY"]?.trim();
   const officeKey = env["HERMES_OFFICE_KEY"] ?? "";
@@ -48,6 +61,7 @@ export async function openHermes(
       companyId: undefined,
       routeFor: () => Promise.resolve(privateRoute),
       overCapSince: () => false,
+      situation: () => Promise.resolve(""),
       stop: () => Promise.resolve(),
     };
   }
@@ -59,11 +73,11 @@ export async function openHermes(
     );
   }
   const companyId = await findOrAddCompany(db, company);
-  const isMadeUp = env["HERMES_FILES"] === MADE_UP_FILES;
+  const usesFree = usesDemo(env) && !alwaysPaid;
   const freeRoute = hermesRoute(env);
   /** The free model's host may keep what it reads, so it only gets the made-up restaurant. */
   const routeFor = async (id: CompanyId) => {
-    if (!isMadeUp) return privateRoute;
+    if (!usesFree) return privateRoute;
     const connected = await db.forCompany(id, (tx) =>
       tx.$count(connections, eq(connections.companyId, id)),
     );
@@ -74,17 +88,32 @@ export async function openHermes(
   const researcher = createHermesClient({ url: RESEARCHER_URL, key: researcherKey });
   const readApps = Boolean(env["ENCRYPTION_KEY"]) && privateRoute.privateDataAllowed;
   if (!readApps) console.warn("Hermes gets no connected apps: see ENCRYPTION_KEY and the model.");
+  const apps = readApps ? openApps(db, env).all : null;
+  const files = env["HERMES_FILES"];
+  /** Read again for every run, because apps and files come and go. */
+  const situation = async (id: CompanyId) =>
+    describeSituation({
+      apps: ((await apps?.connected(id)) ?? []).map(appLabel),
+      records: files ? await recordNames(resolve(root, files)) : [],
+      recordsAt: "in /opt/business",
+    });
   const toolbox = createToolbox([
     companyFactsTool(memory),
     remember(memory),
     ...ideaTools(createIdeas(db)),
     researchTool({ db, researcher }),
-    ...(readApps ? connectedAppTools(openApps(db, env).all, { openTasks: false }) : []),
+    ...(apps ? connectedAppTools(apps, { openTasks: false }) : []),
   ]);
 
   const office = { companyId, key: officeKey };
   const clients = [office, { companyId, key: researcherKey }];
-  const models = await startModelServer({ budget, routeFor, clients, port: MODEL_PORT });
+  const models = await startModelServer({
+    budget,
+    routeFor,
+    runFor: (id) => onlyRunningRun(db, id),
+    clients,
+    port: MODEL_PORT,
+  });
   // Only for the office: the researcher must not get at private data.
   const tools = await startToolServer({ toolbox, clients: [office], port: TOOLS_PORT });
   const internet = await startPublicProxy({ port: INTERNET_PORT });
@@ -92,6 +121,7 @@ export async function openHermes(
     hermes,
     companyId,
     routeFor,
+    situation,
     overCapSince: (id: CompanyId, since: number) => models.overCapSince(id, since),
     stop: async () => {
       await Promise.all([models.stop(), tools.stop(), internet.stop()]);

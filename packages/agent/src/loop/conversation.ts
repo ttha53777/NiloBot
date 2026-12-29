@@ -13,12 +13,16 @@ export const INBOX_CHANNEL = "agent_inbox";
 /** Older messages are not even loaded. The context keeps far fewer. */
 const MAX_HISTORY = 500;
 
-export async function startThread(db: Db, companyId: CompanyId): Promise<ThreadRef> {
-  const [thread] = await db.forCompany(companyId, (tx) =>
-    tx.insert(agentThreads).values({ companyId }).returning({ id: agentThreads.id }),
+/** Starting one with the same `id` again returns it. */
+export async function startThread(
+  db: Db,
+  companyId: CompanyId,
+  id: string = randomUUID(),
+): Promise<ThreadRef> {
+  await db.forCompany(companyId, (tx) =>
+    tx.insert(agentThreads).values({ id, companyId }).onConflictDoNothing(),
   );
-  if (!thread) throw new Error("The conversation was not saved");
-  return { companyId, threadId: thread.id };
+  return { companyId, threadId: id };
 }
 
 /**
@@ -64,6 +68,21 @@ export async function forgetConversationsThatUsed(
       )`),
   );
   return deleted.rowCount ?? 0;
+}
+
+/**
+ * The run that is going on, for requests that do not say which run they belong to. Null when there
+ * is none, or more than one.
+ */
+export async function onlyRunningRun(db: Db, companyId: CompanyId): Promise<string | null> {
+  const running = await db.forCompany(companyId, (tx) =>
+    tx
+      .select({ id: agentRuns.id })
+      .from(agentRuns)
+      .where(and(eq(agentRuns.companyId, companyId), eq(agentRuns.status, "running")))
+      .limit(2),
+  );
+  return running.length === 1 ? running[0]!.id : null;
 }
 
 /** The conversation as the agent has seen it, oldest first. */

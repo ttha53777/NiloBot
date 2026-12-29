@@ -25,6 +25,11 @@ try to trick them. So what happens after a yes must not depend on a model.
 
 There are two kinds of action so far: an email draft, and advice for the owner to act on.
 
+**Since 2026-12-29**, on the experiment branch: "done" needs proof, such as the ID of the draft. If something is missing
+first, such as Gmail, the idea stays open. `failed` means that nothing happened for certain, and `unknown` that it
+may have. Advice ends with the owner and is never called done. The made-up restaurant's drafts go to an outbox
+in our own database.
+
 ## Owner-facing impact
 
 One idea at a time, with the reason and the exact email. They decide yes, no or later.
