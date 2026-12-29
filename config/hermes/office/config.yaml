@@ -18,8 +18,12 @@ platform_toolsets:
   api_server: [hermes-api-server]
 
 agent:
-  # These need the internet, so here they could only fail. The researcher has them.
-  disabled_toolsets: [web, browser, x_search, image_gen, video_gen, tts]
+  # The first six need the internet, so here they could only fail. The researcher has web and browser.
+  # Hermes would save scheduled jobs without asking the owner and show nobody the result, and
+  # connecting apps is up to NiloBot.
+  disabled_toolsets: [web, browser, x_search, image_gen, video_gen, tts, cronjob, connections]
+  # At 80% of this it is told to wrap up. NiloBot stops it at 15 minutes, see `run.ts`.
+  run_budget_seconds: 840
 
 # What NiloBot offers: facts, connected apps, ideas for the owner, and the researcher.
 mcp_servers:
@@ -35,20 +39,44 @@ tools:
     enabled: "off"
 
 skills:
-  # These sign in to other services, buy, call, publish, look into people or get around blocks.
-  # The optional skills that are on come from ../extra-skills.sh.
+  # Hermes's built-in skills that sign in to other services, publish or get around blocks, and those
+  # for software, science and hobbies. The optional ones we do want are in ../extra-skills.sh.
   disabled:
     [
-      box,
-      canvas,
-      google-workspace,
-      here-now,
-      osint-investigation,
-      scrapling,
-      shop,
-      siyuan,
-      telephony,
+      arxiv,
+      ascii-video,
+      blocked-page-recovery,
+      claude-code,
+      codebase-inspection,
+      codex,
+      computer-use,
+      dogfood,
+      github,
+      himalaya,
+      manim-video,
+      obsidian,
+      p5js,
+      requesting-code-review,
+      sdlc-review,
+      simplify-code,
+      songwriting-and-ai-music,
+      spike,
+      systematic-debugging,
+      teams-meeting-pipeline,
+      test-driven-development,
+      xurl,
     ]
+  # It may write new skills, but each waits as a draft: a stranger's email could have shaped it.
+  write_approval: true
+
+# Helper agents, for big jobs. Hermes would start up to 10 at once, too many for our models' limits.
+delegation:
+  max_concurrent_children: 3
+
+# Nobody sees the titles Hermes gives its conversations, and each costs a model call.
+auxiliary:
+  title_generation:
+    enabled: false
 
 terminal:
   backend: local # "Local" is inside the container.

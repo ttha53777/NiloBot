@@ -91,6 +91,9 @@ pnpm chat "Olive & Ember"     # in another; other companies use our own agent
 pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
 ```
 
+After a change in `config/hermes`, restart both, because Hermes may still have the old settings:
+`docker compose --profile hermes up -d --force-recreate office researcher`.
+
 `pnpm worker` applies database migrations and runs the background worker. Run only one at a
 time ([ADR-0005](docs/adr/0005-dbos-for-durable-execution.md)). Tests need Postgres running and
 create their own temporary databases.

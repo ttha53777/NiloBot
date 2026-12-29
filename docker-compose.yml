@@ -6,6 +6,12 @@ x-hermes: &hermes
   command: gateway run
   restart: unless-stopped
   cpus: 2
+  healthcheck:
+    # Without our settings Hermes runs on its own defaults and says nothing.
+    test: ["CMD-SHELL", "test -s /opt/nilobot/config.yaml && curl -fs http://127.0.0.1:8642/health"]
+    interval: 30s
+    timeout: 5s
+    start_period: 2m
 x-hermes-settings: &hermes-settings
   HERMES_MANAGED_DIR: /opt/nilobot
   API_SERVER_ENABLED: "true"
@@ -48,7 +54,11 @@ services:
     networks: [office]
     volumes:
       - office:/opt/data
-      - ./config/hermes/office:/opt/nilobot:ro
+      - type: bind # The file, not its folder: git replaces folders, and the container then sees nothing.
+        source: ./config/hermes/office/config.yaml
+        target: /opt/nilobot/config.yaml
+        read_only: true
+        bind: { create_host_path: false } # Do not start without it.
       - ./config/hermes/extra-skills.sh:/etc/cont-init.d/03-extra-skills:ro
       - ./config/hermes/office/SOUL.md:/opt/data/SOUL.md:ro
       - ${HERMES_FILES:-./config/hermes/no-files}:/opt/business:ro
@@ -74,7 +84,11 @@ services:
     networks: [researcher]
     volumes:
       - researcher:/opt/data
-      - ./config/hermes/researcher:/opt/nilobot:ro
+      - type: bind
+        source: ./config/hermes/researcher/config.yaml
+        target: /opt/nilobot/config.yaml
+        read_only: true
+        bind: { create_host_path: false }
       - ./config/hermes/extra-skills.sh:/etc/cont-init.d/03-extra-skills:ro
       - ./config/hermes/researcher/SOUL.md:/opt/data/SOUL.md:ro
     shm_size: 512mb # The browser needs it.
