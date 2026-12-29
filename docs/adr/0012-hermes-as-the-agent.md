@@ -37,10 +37,16 @@ the roadmap. It is made for one user per installation, which fits if every compa
    restaurant uses a free one.
 9. **A conversation belongs to one engine.** The company named in `HERMES_COMPANY` uses Hermes. Every
    other company keeps our own loop.
-10. **Both use Hermes's skills,** which are written instructions, not extra access: the built-in ones and the
-    optional kinds in `config/hermes/extra-skills.sh`. Off are skills that sign in to other services, buy, call,
-    publish, look into people or get around blocks. The researcher can use skills but not save new ones,
-    so no question ends up in a skill.
+10. **Both use Hermes's skills,** which are written instructions, not extra access: the built-in ones except
+    those in `skills.disabled`, and only the optional ones listed in `config/hermes/extra-skills.sh`. Off are
+    skills that sign in to other services, buy, call, publish, look into people or get around blocks, and those
+    for software, science and hobbies. The researcher cannot save new skills, so no question ends up in one.
+11. **On unless there is a reason against it.** We turn off what breaks privacy, skips the owner's yes or spends
+    outside the cap, not what merely costs some tokens. So helper agents, the office's own memory and its
+    reviews of finished work stay on. A new skill of the office waits as a draft, because a stranger's email
+    could have shaped it. Nothing shows or approves drafts yet.
+12. **Hermes's schedules and app connections are off.** It saves a schedule without asking, and nobody would see
+    the result. Repeating work belongs in `packages/runtime`.
 
 ## Owner-facing impact
 

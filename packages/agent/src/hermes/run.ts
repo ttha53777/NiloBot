@@ -24,6 +24,7 @@ export interface HermesOptions {
 const CUT_OFF =
   "I was interrupted and did not finish this. Some of it may already be done. Ask me to continue if you like.";
 
+/** Hermes is told to wrap up before this, see `run_budget_seconds` in config/hermes/office/config.yaml. */
 const DEFAULT_MAX_MS = 15 * 60_000;
 /** How long a run gets to wind down after it was told to stop. */
 const STOPPING_MS = 60_000;

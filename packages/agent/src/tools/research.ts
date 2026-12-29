@@ -6,7 +6,10 @@ import type { HermesClient } from "../hermes/client.js";
 import { waitForEnd } from "../hermes/run.js";
 import { defineTool, ToolError } from "./tool.js";
 
-/** Hermes waits a little longer than this, see `timeout` in config/hermes/office/config.yaml. */
+/**
+ * The office waits a little longer than this (`timeout` in config/hermes/office/config.yaml), and the
+ * researcher is told to wrap up before it (`run_budget_seconds` in config/hermes/researcher/config.yaml).
+ */
 const MAX_MS = 6 * 60_000;
 const MAX_PER_DAY = 20;
 

@@ -24,7 +24,7 @@ change. They never see Hermes.
 | Reasoning and planning | Conversations with the owner |
 | Web search, browser, terminal, files, code | App logins, and reading and changing connected apps |
 | Its own memory and skills | Company facts we must not lose, with their source |
-| Helper agents and its own schedules | The daily review, and what reaches the owner |
+| Helper agents | The daily review, schedules, and what reaches the owner |
 | | Spending cap, approvals and the action log |
 
 Hermes gets three things from us: a tool server, a model address and a token. The token says which
@@ -69,6 +69,8 @@ company it is. A company never comes from the model.
 - [ ] Later: **Daily review:** a schedule in `packages/runtime` posts a message. Hermes looks around and calls
       `suggest_idea` or stays silent. NiloBot shows at most one idea a day.
 - [x] **Skills:** the office and the researcher both use Hermes's built-in skills and the useful optional ones.
+- [ ] Later: **Repeating jobs:** NiloBot offers to repeat a job, and after a yes `packages/runtime` runs it.
+- [ ] Later: **Skill drafts:** the owner approves a skill the office wrote, in one plain sentence.
 - [ ] Later: **Playbooks:** adapt Hermes's `email-inbox-triage` and `competitor-news-monitor` skills to our tools.
       Keep their MIT notice.
 - [x] **`pnpm ideas`:** shows the idea and takes yes or no.

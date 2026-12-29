@@ -13,28 +13,54 @@ platform_toolsets:
   # No memory or old sessions, so one question never leaks into the next.
   api_server: [web, browser, terminal, file, code_execution, vision, skills, todo, delegation]
 
+agent:
+  # At 80% of this it is told to wrap up. NiloBot stops it at 6 minutes, see `research.ts`.
+  run_budget_seconds: 330
+
 tools:
   tool_search:
     enabled: "off"
 
 skills:
-  # These sign in to other services, buy, call, publish, look into people or get around blocks.
-  # The optional skills that are on come from ../extra-skills.sh.
+  # Hermes's built-in skills that sign in to other services, publish or get around blocks, and those
+  # for software, science and hobbies. The optional ones we do want are in ../extra-skills.sh.
   disabled:
     [
-      box,
-      canvas,
-      google-workspace,
-      here-now,
-      osint-investigation,
-      scrapling,
-      shop,
-      siyuan,
-      telephony,
+      arxiv,
+      ascii-video,
+      blocked-page-recovery,
+      claude-code,
+      codebase-inspection,
+      codex,
+      computer-use,
+      dogfood,
+      github,
+      himalaya,
+      manim-video,
+      obsidian,
+      p5js,
+      requesting-code-review,
+      sdlc-review,
+      simplify-code,
+      songwriting-and-ai-music,
+      spike,
+      systematic-debugging,
+      teams-meeting-pipeline,
+      test-driven-development,
+      xurl,
     ]
   # New skills wait for an approval that never comes. Otherwise it could note down a question in one.
   write_approval: true
   creation_nudge_interval: 0
+
+# Helper agents, for big jobs. Hermes would start up to 10 at once, too many for our models' limits.
+delegation:
+  max_concurrent_children: 3
+
+# Nobody sees the titles Hermes gives its conversations, and each costs a model call.
+auxiliary:
+  title_generation:
+    enabled: false
 
 terminal:
   backend: local
