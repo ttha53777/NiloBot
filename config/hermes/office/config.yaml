@@ -32,6 +32,9 @@ mcp_servers:
     headers:
       Authorization: Bearer ${NILOBOT_KEY}
     timeout: 480 # Research takes minutes. NiloBot stops it before this.
+    # Never check in between whether NiloBot is there. When a check failed, Hermes would drop these
+    # tools, for up to an hour after NiloBot was back. Each call is a request of its own anyway.
+    keepalive_interval: 31536000
 
 # Hermes hides tools like ours behind a search by default, and then calls them blindly.
 tools:
@@ -77,6 +80,13 @@ delegation:
 auxiliary:
   title_generation:
     enabled: false
+
+# This container is the barrier: it has no internet, and the business's files are read-only. Hermes's
+# own check of each command costs model calls and asks for an approval that nobody can give.
+approvals:
+  mode: "off"
+  # These still count. Jobs would run without the owner's yes, and nobody would see the result.
+  deny: ["*hermes cron*", "*hermes * cron *"]
 
 terminal:
   backend: local # "Local" is inside the container.

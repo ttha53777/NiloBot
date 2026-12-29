@@ -60,6 +60,7 @@ services:
         read_only: true
         bind: { create_host_path: false } # Do not start without it.
       - ./config/hermes/extra-skills.sh:/etc/cont-init.d/03-extra-skills:ro
+      - ./config/hermes/office/wait-for-nilobot.sh:/etc/cont-init.d/04-wait-for-nilobot:ro
       - ./config/hermes/office/SOUL.md:/opt/data/SOUL.md:ro
       - ${HERMES_FILES:-./config/hermes/no-files}:/opt/business:ro
     mem_limit: 1500m

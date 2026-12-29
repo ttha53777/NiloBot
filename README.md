@@ -86,12 +86,13 @@ Try Hermes on a made-up restaurant ([plan](docs/plans/hermes-mvp.md)). Set the
 
 ```sh
 docker compose --profile hermes up -d
-pnpm worker                   # in one terminal
+pnpm worker                   # in one terminal; Hermes's office waits for it
 pnpm chat "Olive & Ember"     # in another; other companies use our own agent
 pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
 ```
 
-After a change in `config/hermes`, restart both, because Hermes may still have the old settings:
+After a change in `config/hermes` or in NiloBot's tools, restart both, because Hermes only looks when it
+starts:
 `docker compose --profile hermes up -d --force-recreate office researcher`.
 
 `pnpm worker` applies database migrations and runs the background worker. Run only one at a

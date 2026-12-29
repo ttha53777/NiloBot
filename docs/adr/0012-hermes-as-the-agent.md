@@ -46,7 +46,14 @@ the roadmap. It is made for one user per installation, which fits if every compa
     reviews of finished work stay on. A new skill of the office waits as a draft, because a stranger's email
     could have shaped it. Nothing shows or approves drafts yet.
 12. **Hermes's schedules and app connections are off.** It saves a schedule without asking, and nobody would see
-    the result. Repeating work belongs in `packages/runtime`.
+    the result. Repeating work belongs in `packages/runtime`. The command for it is blocked too, which stops the
+    obvious way, not every way. A job made some other way still has no internet and stays under the cap.
+13. **The office starts after the worker and never gives up on it.** Hermes looks for NiloBot's tools once, when
+    it starts, so its container waits for the worker. It does not check on the worker in between, because after
+    a failed check it would drop the tools.
+14. **The office's container is its barrier, not Hermes's approval of each command.** Nobody could answer
+    those, and they blocked harmless work and cost model calls. The researcher keeps them, because it reads
+    websites and has internet.
 
 ## Owner-facing impact
 
