@@ -1,3 +1,4 @@
+import type { CompanyId } from "@nilobot/core";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { migrateDatabase } from "./index.js";
@@ -42,4 +43,17 @@ it("refuses an app address that could see every company", async () => {
   await expect(
     migrateDatabase({ adminUrl: database.adminUrl, appUrl: disguised.href }),
   ).rejects.toThrow("no extra rights");
+});
+
+it("survives losing its connection in the middle of a query", async () => {
+  const { db } = database;
+  const company = "00000000-0000-4000-8000-00000000000a" as CompanyId;
+  // An error nobody listens for would also fail the test run.
+  await expect(
+    db.forCompany(company, (tx) =>
+      tx.execute(sql`select pg_terminate_backend(pg_backend_pid()), pg_sleep(5)`),
+    ),
+  ).rejects.toThrow();
+  const { rows } = await db.forCompany(company, (tx) => tx.execute(sql`select 1 as one`));
+  expect(rows).toEqual([{ one: 1 }]);
 });
