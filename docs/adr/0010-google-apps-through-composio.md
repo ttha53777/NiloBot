@@ -2,6 +2,8 @@
 
 - **Status:** Accepted. Replaces decisions 1 to 4 of [ADR-0008](0008-connecting-apps-and-gmail.md)
   and [ADR-0009](0009-gmail-through-the-regular-api.md)
+- **Replaced for Workspace apps,** such as Gmail and Calendar, by [ADR-0017](0017-google-through-its-own-servers.md),
+  proposed on the experiment branch
 - **Date:** 2026-12-28
 
 ## Context

@@ -18,10 +18,14 @@ export interface VendorApp {
   label: string;
   server: string;
   /** What the login is for, exactly as the vendor writes it. */
-  resource: string;
+  resource?: string;
   signIn: {
     issuer: string;
-    register: string;
+    /**
+     * Where NiloBot registers itself. Google does not offer that: there we use an app that we made
+     * ourselves, see `OwnClient`.
+     */
+    register?: string;
     authorize: string;
     token: string;
     /** Not every vendor lets us cancel a login. */
@@ -31,6 +35,11 @@ export interface VendorApp {
     extra?: Readonly<Record<string, string>>;
     /** The address of this computer that the vendor accepts. */
     host?: "localhost";
+    /**
+     * Cancelling one login also cancels every other app of this vendor, and each app gets exactly
+     * the permissions in `scope`.
+     */
+    isShared?: true;
   };
   /** The broadest thing the login allows. Shown before the owner agrees. */
   vendorAllows: string;
@@ -48,7 +57,104 @@ const wordpress = (name: string, inputs: string[] = ["wpcom_site"]): VendorRead 
   fixed: { name, input: {} },
   inputs,
 });
+
+/** Google's Workspace apps. `/v1self` is for apps like ours, which cannot show Google's own questions. */
+const google = (
+  service: string,
+  permissions: string[],
+  rest: Pick<VendorApp, "label" | "vendorAllows" | "niloBotDoes" | "note" | "reads">,
+): VendorApp => ({
+  ...rest,
+  server: `https://${service}mcp.googleapis.com/mcp/v1self`,
+  signIn: {
+    issuer: "https://accounts.google.com",
+    authorize: "https://accounts.google.com/o/oauth2/v2/auth",
+    token: "https://oauth2.googleapis.com/token",
+    revoke: "https://oauth2.googleapis.com/revoke",
+    scope: permissions.map((name) => `https://www.googleapis.com/auth/${name}`).join(" "),
+    // Otherwise Google leaves out what we need to stay signed in.
+    extra: { access_type: "offline", prompt: "consent select_account" },
+    isShared: true,
+  },
+});
+
+/** Input names were checked against Google's servers on 2026-12-31. */
 export const vendorApps = app({
+  gmail: google("gmail", ["gmail.readonly", "gmail.compose"], {
+    label: "Gmail",
+    vendorAllows: "read all your email, and write and send email as you",
+    niloBotDoes:
+      "search and read email, and write drafts that you said yes to. It never sends email",
+    reads: {
+      search: { tool: "search_threads", fixed: { pageSize: 20 }, inputs: ["query"] },
+      thread: {
+        tool: "get_thread",
+        fixed: { messageFormat: "PLAIN_TEXT" },
+        inputs: ["threadId"],
+      },
+    },
+  }),
+  google_calendar: google("calendar", ["calendar.events.readonly"], {
+    label: "Google Calendar",
+    vendorAllows: "see the events in all your calendars",
+    niloBotDoes: "see what is in your main calendar",
+    reads: {
+      events: {
+        tool: "list_events",
+        fixed: { orderBy: "startTime", pageSize: 50 },
+        inputs: ["startTime", "endTime"],
+      },
+    },
+  }),
+  google_drive: google("drive", ["drive.readonly"], {
+    label: "Google Drive",
+    vendorAllows: "see and download all your Drive files",
+    niloBotDoes: "find files by name or content",
+    reads: { search: { tool: "search_files", fixed: { pageSize: 20 }, inputs: ["query"] } },
+  }),
+  google_docs: google("docs", ["documents.readonly"], {
+    label: "Google Docs",
+    vendorAllows: "see all your documents",
+    niloBotDoes: "read documents",
+    reads: { document: { tool: "read_doc", inputs: ["documentId"] } },
+  }),
+  google_sheets: google("sheets", ["spreadsheets.readonly"], {
+    label: "Google Sheets",
+    vendorAllows: "see all your spreadsheets",
+    niloBotDoes: "read spreadsheets",
+    reads: {
+      tabs: {
+        tool: "get_spreadsheet",
+        fixed: { fields: ["sheets.properties.title"] },
+        inputs: ["spreadsheetId"],
+      },
+      cells: { tool: "get_values", inputs: ["spreadsheetId", "range"] },
+    },
+  }),
+  google_slides: google("slides", ["presentations.readonly"], {
+    label: "Google Slides",
+    vendorAllows: "see all your presentations",
+    niloBotDoes: "read presentations",
+    reads: {
+      presentation: {
+        tool: "read_presentation",
+        fixed: {
+          fields: [
+            "title",
+            "slides(objectId,pageElements(shape(text(textElements(textRun(content)))),table))",
+          ],
+        },
+        inputs: ["presentationId"],
+      },
+    },
+  }),
+  google_tasks: google("tasks", ["tasks.readonly"], {
+    label: "Google Tasks",
+    vendorAllows: "see your tasks",
+    niloBotDoes: "see your tasks",
+    // Google leaves out finished tasks by itself.
+    reads: { tasks: { tool: "list_tasks", fixed: { pageSize: 100 } } },
+  }),
   calendly: {
     label: "Calendly",
     server: "https://mcp.calendly.com",

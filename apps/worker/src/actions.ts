@@ -1,10 +1,11 @@
 // How NiloBot does what the owner said yes to. Only the policy gate calls these (ADR-0013).
 import { createRepeatingWork } from "@nilobot/agent";
 import {
-  ComposioError,
   createDemoOutbox,
   NotConnectedError,
-  type LinkedApps,
+  McpError,
+  ReconnectError,
+  type VendorApps,
 } from "@nilobot/capabilities";
 import type { Db } from "@nilobot/db";
 import { NotDone, type ActionHandlers } from "@nilobot/policy";
@@ -19,8 +20,8 @@ export function actionHandlers(
 ): ActionHandlers {
   const repeat = repeatHandler(db);
   if (isMadeUp) return { email_draft: outboxHandler(db), repeat };
-  const canConnect = Boolean(env["ENCRYPTION_KEY"] && env["COMPOSIO_API_KEY"]);
-  return { email_draft: gmailHandler(canConnect ? openApps(db, env).google() : null), repeat };
+  const canConnect = Boolean(env["ENCRYPTION_KEY"] && env["GOOGLE_CLIENT_ID"]);
+  return { email_draft: gmailHandler(canConnect ? openApps(db, env).vendors : null), repeat };
 }
 
 /** Only switches it on. Everything it finds waits for a yes of its own. */
@@ -46,7 +47,7 @@ function outboxHandler(db: Db): EmailHandler {
 
 /** `google` is null when this installation cannot connect Gmail at all. */
 export function gmailHandler(
-  google: Pick<LinkedApps, "canDraftEmail" | "draftEmail"> | null,
+  google: Pick<VendorApps, "canDraftEmail" | "draftEmail"> | null,
 ): EmailHandler {
   return {
     async missing(companyId) {
@@ -67,7 +68,7 @@ export function gmailHandler(
 
 /** Turned away before anything was made. A timeout, a server error or a failed tool is not that. */
 function wasRefused(error: unknown): boolean {
-  if (error instanceof NotConnectedError) return true;
-  if (!(error instanceof ComposioError) || error.status === null) return false;
+  if (error instanceof NotConnectedError || error instanceof ReconnectError) return true;
+  if (!(error instanceof McpError) || error.status === null) return false;
   return error.status >= 400 && error.status < 500 && error.status !== 408;
 }

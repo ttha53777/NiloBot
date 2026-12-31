@@ -64,6 +64,7 @@ try {
       apps.vendors.start(app, redirectUri),
     );
     await apps.vendors.save(companyId, app, login);
+    await apps.leaveComposio(companyId, app);
     for (const problem of await apps.vendors.problems(companyId, app)) {
       console.warn(`${label} does not work the way we expect. ${problem}`);
     }

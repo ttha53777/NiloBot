@@ -269,4 +269,5 @@ that has no API or MCP server.
 
 1. After A2: our loop or Hermes. This may replace part of ADR-0012, so the whole team decides.
 2. Before B3: whether a model may act after the yes, and within which limits.
-3. Before real Google data: moving off Composio, which cannot be used after February 1, 2027 (ADR-0010).
+3. ~~Before real Google data: moving off Composio.~~ Built on 2026-12-31 ([ADR-0017](../adr/0017-google-through-its-own-servers.md)).
+   No real account was connected yet.

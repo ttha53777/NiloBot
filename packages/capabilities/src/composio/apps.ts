@@ -1,8 +1,9 @@
-// The Google apps a company can connect through Composio (ADR-0010).
+// The Google apps a company can connect through Composio (ADR-0010). Gmail, Calendar, Drive and the
+// other Workspace apps are in ../vendor/apps.ts, because Google wants its own servers used for those.
 //
 // Composio's Google sign-in asks for more than we use. `googleAllows` says what the owner really
 // hands over, and `tools` is all that a model can do with it, so only tools that change nothing
-// belong there. Writing a draft is separate, because it needs the owner's yes (ADR-0013).
+// belong there.
 
 export interface GoogleApp {
   /** What the owner calls it. */
@@ -20,63 +21,6 @@ export interface GoogleApp {
 const app = <Name extends string>(apps: Record<Name, GoogleApp>) => apps;
 
 export const googleApps = app({
-  gmail: {
-    label: "Gmail",
-    toolkit: "gmail",
-    version: "20261216_01",
-    googleAllows: "read, write, send and permanently delete all your email, and see your contacts",
-    niloBotDoes:
-      "search and read email, and write drafts that you said yes to. It never sends email",
-    tools: ["GMAIL_FETCH_EMAILS", "GMAIL_FETCH_MESSAGE_BY_THREAD_ID"],
-  },
-  google_calendar: {
-    label: "Google Calendar",
-    toolkit: "googlecalendar",
-    version: "20261207_00",
-    googleAllows: "see, change, share and delete all your calendars",
-    niloBotDoes: "see what is in your calendar",
-    tools: ["GOOGLECALENDAR_EVENTS_LIST"],
-  },
-  google_drive: {
-    label: "Google Drive",
-    toolkit: "googledrive",
-    version: "20261208_00",
-    googleAllows: "see, change, create and delete all your Drive files",
-    niloBotDoes: "find files by name or content",
-    tools: ["GOOGLEDRIVE_FIND_FILE"],
-  },
-  google_docs: {
-    label: "Google Docs",
-    toolkit: "googledocs",
-    version: "20261214_00",
-    googleAllows: "see, change, create and delete all your documents and Drive files",
-    niloBotDoes: "read documents",
-    tools: ["GOOGLEDOCS_GET_DOCUMENT_PLAINTEXT"],
-  },
-  google_sheets: {
-    label: "Google Sheets",
-    toolkit: "googlesheets",
-    version: "20261218_00",
-    googleAllows: "see, change, create and delete all your spreadsheets and Drive files",
-    niloBotDoes: "read spreadsheets",
-    tools: ["GOOGLESHEETS_GET_SHEET_NAMES", "GOOGLESHEETS_BATCH_GET"],
-  },
-  google_slides: {
-    label: "Google Slides",
-    toolkit: "googleslides",
-    version: "20261125_00",
-    googleAllows: "see, change, create and delete all your presentations and Drive files",
-    niloBotDoes: "read presentations",
-    tools: ["GOOGLESLIDES_PRESENTATIONS_GET"],
-  },
-  google_tasks: {
-    label: "Google Tasks",
-    toolkit: "googletasks",
-    version: "20261116_00",
-    googleAllows: "see, change, create and delete all your tasks",
-    niloBotDoes: "see your tasks",
-    tools: ["GOOGLETASKS_LIST_ALL_TASKS"],
-  },
   google_business_profile: {
     label: "Google Business Profile",
     toolkit: "google_business_profile",
@@ -129,13 +73,6 @@ export const googleAppNames = Object.keys(googleApps) as GoogleAppName[];
 
 /** What can be connected now. Business Profile and Maps wait (ADR-0010). */
 export const switchedOnApps: readonly GoogleAppName[] = [
-  "gmail",
-  "google_calendar",
-  "google_drive",
-  "google_docs",
-  "google_sheets",
-  "google_slides",
-  "google_tasks",
   "google_ads",
   "google_analytics",
   "google_search_console",

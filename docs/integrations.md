@@ -50,24 +50,34 @@ data through Google's own MCP servers. Google enforces this from **February 1, 2
 
 | Stage | How | Limits |
 | --- | --- | --- |
-| The founder's own account | Our own Google app, user type [Personal](https://support.google.com/cloud/answer/15549945) | That one account only. Until February 1, 2027 we use Composio for this instead ([ADR-0010](adr/0010-google-apps-through-composio.md)) |
+| The founder's own account | Our own Google app, user type [Personal](https://support.google.com/cloud/answer/15549945) | That one account only |
 | First pilots | A second Google app, user type External, in testing | 100 test users, who sign in again every 7 days |
 | Customers | The same app, verified | Verification can take several weeks, then a yearly assessment |
 
-**Composio's managed Google sign-in** is a bridge for the founder's own account only. It would skip our own verification,
-and Composio says it [works in production](https://docs.composio.dev/docs/authentication/custom-app-vs-managed-app).
-Customers have to wait for two conditions, and neither is met yet:
+### Set up Google for your own account
 
-- **Google's rules.** We found no sign that Composio's Google tools use Google's MCP servers. A
-  [public question](https://github.com/ComposioHQ/composio/issues/5728) about the February deadline
-  has had no answer since December 7.
-- **Commercial use.** Its [terms](https://composio.dev/terms) allow "commercial purposes", and the next
-  sentence excludes "any resale or commercial use of the platform". That needs a written answer.
+About ten minutes, once. Use the Google account you want to connect.
 
-Google Contacts is not built: Composio has no shared sign-in for it, so it needs our own Google app.
+1. Open [Google's setup page for personal use](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true).
+   It switches on the Workspace servers and makes the app.
+2. Choose the client type **Desktop**, and make sure **Use this client for an AI-powered agent** is on. Without it
+   Google refuses the login.
+3. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Keep them out of chats
+   and commits.
+4. Run `pnpm connect gmail "Your company"`. Tick every box on Google's page. The other names are `google_calendar`,
+   `google_drive`, `google_docs`, `google_sheets`, `google_slides` and `google_tasks`.
 
-It also stores requests and responses for up to a year unless Zero Data Retention is on, and its Google
-app asks for more than read permission.
+If you had connected one of these through Composio, keep `COMPOSIO_API_KEY` in `.env` while you connect again. The
+old connection is then cancelled for you.
+
+### What still goes through Composio
+
+Google Ads, Analytics and Search Console, for the founder's own account only. Customers have to wait until Composio
+confirms in writing that we may use it commercially: its [terms](https://composio.dev/terms) allow "commercial
+purposes", and the next sentence excludes "any resale or commercial use of the platform". It also stores requests
+and responses for up to a year unless Zero Data Retention is on.
+
+Google Contacts is not built. Google has a server for it.
 
 ## Still open
 

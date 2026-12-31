@@ -1,7 +1,7 @@
 // Which company connected which account, and what may be done with it. The company always comes
 // from our own code, never from a model or a web address (ADR-0010).
 import type { CompanyId } from "@nilobot/core";
-import type { Connections } from "../connections/connections.js";
+import type { AppName, Connections } from "../connections/connections.js";
 import {
   consentText,
   googleApps,
@@ -10,8 +10,6 @@ import {
   type GoogleAppName,
 } from "./apps.js";
 import type { Composio } from "./client.js";
-
-const CREATE_DRAFT = "GMAIL_CREATE_EMAIL_DRAFT";
 
 /** Marks connections that Composio holds. */
 const HELD_BY = "composio";
@@ -48,17 +46,9 @@ export interface LinkedApps {
     signal?: AbortSignal,
   ): Promise<unknown>;
   /**
-   * Puts a draft in the company's Gmail. Only for the policy gate, never as a tool for a model.
-   * Fails with NotConnectedError if the owner never agreed to drafts.
+   * False when the company had not connected it. Also takes apps that used to go through Composio.
    */
-  draftEmail(
-    companyId: CompanyId,
-    draft: { to: string; subject: string; body: string },
-  ): Promise<{ id: string }>;
-  /** Whether the owner connected Gmail and agreed to drafts. */
-  canDraftEmail(companyId: CompanyId): Promise<boolean>;
-  /** False when the company had not connected it. */
-  disconnect(companyId: CompanyId, app: GoogleAppName): Promise<boolean>;
+  disconnect(companyId: CompanyId, app: AppName): Promise<boolean>;
 }
 
 export function createLinkedApps({
@@ -71,14 +61,9 @@ export function createLinkedApps({
   /** Our own auth configs, for apps that Composio's Google sign-in does not cover. */
   authConfigs?: Partial<Record<GoogleAppName, string>>;
 }): LinkedApps {
-  const key = (companyId: CompanyId, app: GoogleAppName) => ({ companyId, app, account: HELD_BY });
-  const accountOf = (companyId: CompanyId, app: GoogleAppName) =>
-    connections.secret(key(companyId, app));
+  const key = (companyId: CompanyId, app: AppName) => ({ companyId, app, account: HELD_BY });
+  const accountOf = (companyId: CompanyId, app: AppName) => connections.secret(key(companyId, app));
   const userId = (companyId: CompanyId) => companyId;
-
-  /** Whoever connected before drafts existed agreed to reading only. */
-  const canDraftEmail = async (companyId: CompanyId) =>
-    (await connections.consent(key(companyId, "gmail"))) === consentText("gmail");
 
   async function save(companyId: CompanyId, app: GoogleAppName, accountId: string) {
     const before = await accountOf(companyId, app);
@@ -137,22 +122,6 @@ export function createLinkedApps({
         ...(signal && { signal }),
       });
     },
-    canDraftEmail,
-    async draftEmail(companyId, { to, subject, body }) {
-      const connectedAccountId = await accountOf(companyId, "gmail");
-      if (!connectedAccountId || !(await canDraftEmail(companyId))) {
-        throw new NotConnectedError("Gmail is not connected for writing drafts.");
-      }
-      const answer = await composio.execute(CREATE_DRAFT, {
-        connectedAccountId,
-        userId: userId(companyId),
-        version: googleApps.gmail.version,
-        arguments: { recipient_email: to, subject, body, is_html: false },
-      });
-      const id = draftIdIn(answer);
-      if (!id) throw new Error("Gmail did not say which draft it made");
-      return { id };
-    },
     async disconnect(companyId, app) {
       const accountId = await accountOf(companyId, app);
       if (!accountId) return false;
@@ -162,11 +131,4 @@ export function createLinkedApps({
       return true;
     },
   };
-}
-
-/** Composio passes on Gmail's answer, for some versions inside `response_data`. */
-function draftIdIn(answer: unknown): string | null {
-  const data = answer as { id?: unknown; response_data?: { id?: unknown } } | null;
-  const id = data?.id ?? data?.response_data?.id;
-  return typeof id === "string" && id ? id : null;
 }

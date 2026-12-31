@@ -1,5 +1,5 @@
 import { createRepeatingWork } from "@nilobot/agent";
-import { ComposioError, NotConnectedError } from "@nilobot/capabilities";
+import { McpError, NotConnectedError, ReconnectError } from "@nilobot/capabilities";
 import type { CompanyId } from "@nilobot/core";
 import { companies, demoOutbox } from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
@@ -30,11 +30,12 @@ describe("Gmail", () => {
 
   it("is certain that nothing happened only when it was refused", async () => {
     await expect(fails(new NotConnectedError("gone"))).rejects.toBeInstanceOf(NotDone);
-    await expect(fails(new ComposioError("bad request", 400))).rejects.toBeInstanceOf(NotDone);
+    await expect(fails(new ReconnectError("gone"))).rejects.toBeInstanceOf(NotDone);
+    await expect(fails(new McpError("bad request", 400))).rejects.toBeInstanceOf(NotDone);
     for (const error of [
-      new ComposioError("server error", 502),
-      new ComposioError("timed out", 408),
-      new ComposioError("the tool failed"),
+      new McpError("server error", 502),
+      new McpError("timed out", 408),
+      new McpError("the tool failed"),
       new Error("connection lost"),
     ]) {
       await expect(fails(error)).rejects.not.toBeInstanceOf(NotDone);

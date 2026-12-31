@@ -3,6 +3,7 @@
 import type { CompanyId } from "@nilobot/core";
 import { NotConnectedError } from "../composio/linked-apps.js";
 import type { Connections } from "../connections/connections.js";
+import { ReconnectError } from "../google/oauth.js";
 import { McpError, openMcpSession, type McpSession, type McpTool } from "../mcp.js";
 import {
   isVendorApp,
@@ -17,6 +18,7 @@ import {
   revokeVendorLogin,
   startVendorSignIn,
   type VendorLogin,
+  type OwnClient,
   type VendorSignIn,
 } from "./oauth.js";
 
@@ -58,6 +60,13 @@ function fit({ tool, fixed = {}, inputs = [] }: VendorRead, tools: McpTool[]): F
   return { names };
 }
 
+export interface Disconnected {
+  /** False when the vendor still has the login. */
+  cancelled: boolean;
+  /** Apps of the same vendor that would have stopped too, so the login was not cancelled there. */
+  keptFor: VendorAppName[];
+}
+
 export interface VendorApps {
   /** Only call this after showing `vendorConsentText` and getting a yes. */
   start(app: VendorAppName, redirectUri: string): Promise<VendorSignIn>;
@@ -72,13 +81,27 @@ export interface VendorApps {
     inputs: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<unknown>;
-  /** Null when it was not connected. `cancelled` is false when the vendor still has the login. */
-  disconnect(companyId: CompanyId, app: VendorAppName): Promise<{ cancelled: boolean } | null>;
+  /** Whether the owner connected Gmail, agreed to drafts, and is still signed in. */
+  canDraftEmail(companyId: CompanyId): Promise<boolean>;
+  /** Puts a draft in the company's Gmail. Only for the policy gate, never as a tool for a model. */
+  draftEmail(
+    companyId: CompanyId,
+    draft: { to: string; subject: string; body: string },
+  ): Promise<{ id: string }>;
+  /** Null when it was not connected. */
+  disconnect(companyId: CompanyId, app: VendorAppName): Promise<Disconnected | null>;
 }
 
 export function createVendorApps(
   connections: Connections,
-  catalog: Record<VendorAppName, VendorApp> = vendorApps,
+  {
+    catalog = vendorApps,
+    google = null,
+  }: {
+    catalog?: Record<VendorAppName, VendorApp>;
+    /** Our own app at Google. Without it, Google apps cannot be used. */
+    google?: OwnClient | null;
+  } = {},
 ): VendorApps {
   const key = (companyId: CompanyId, app: VendorAppName) => ({ companyId, app, account: HELD_BY });
   const renewing = new Map<string, Promise<VendorLogin>>();
@@ -102,13 +125,30 @@ export function createVendorApps(
     const work = (async () => {
       const current = await loginOf(companyId, app);
       if (current.accessToken !== used) return current; // Someone else just did it.
-      const login = await renewVendorLogin(catalog[app], current);
+      const login = await renewVendorLogin(catalog[app], current, google);
       await connections.renew(key(companyId, app), JSON.stringify(login));
       return login;
     })().finally(() => renewing.delete(id));
     renewing.set(id, work);
     return work;
   }
+
+  async function freshLogin(companyId: CompanyId, app: VendorAppName): Promise<VendorLogin> {
+    const login = await loginOf(companyId, app);
+    const isOld = login.expiresAt !== null && login.expiresAt - EARLY_MS < Date.now();
+    return isOld ? renew(companyId, app, login.accessToken) : login;
+  }
+
+  const connected = async (companyId: CompanyId) => {
+    const list = await connections.list(companyId);
+    return list
+      .filter(({ account }) => account === HELD_BY)
+      .map(({ app }) => app)
+      .filter(isVendorApp);
+  };
+  /** Whoever agreed to an older text did not agree to drafts. */
+  const agreedToDrafts = async (companyId: CompanyId) =>
+    (await connections.consent(key(companyId, "gmail"))) === vendorConsentText("gmail");
 
   async function withSession<T>(
     companyId: CompanyId,
@@ -120,10 +160,7 @@ export function createVendorApps(
     const attempt = async ({ accessToken }: VendorLogin) =>
       use(await openMcpSession({ server, accessToken, signal }));
 
-    let login = await loginOf(companyId, app);
-    if (login.expiresAt !== null && login.expiresAt - EARLY_MS < Date.now()) {
-      login = await renew(companyId, app, login.accessToken);
-    }
+    const login = await freshLogin(companyId, app);
     try {
       return await attempt(login);
     } catch (error) {
@@ -133,7 +170,7 @@ export function createVendorApps(
   }
 
   return {
-    start: (app, redirectUri) => startVendorSignIn(catalog[app], redirectUri),
+    start: (app, redirectUri) => startVendorSignIn(catalog[app], redirectUri, google),
     save: (companyId, app, login) =>
       connections.save(key(companyId, app), JSON.stringify(login), vendorConsentText(app)),
     async problems(companyId, app) {
@@ -144,13 +181,7 @@ export function createVendorApps(
         return "problem" in result ? [`${name}: ${result.problem}`] : [];
       });
     },
-    async connected(companyId) {
-      const list = await connections.list(companyId);
-      return list
-        .filter(({ account }) => account === HELD_BY)
-        .map(({ app }) => app)
-        .filter(isVendorApp);
-    },
+    connected,
     async execute(companyId, app, name, inputs, signal = AbortSignal.timeout(TIMEOUT_MS)) {
       const { label, reads } = catalog[app];
       const read = Object.hasOwn(reads, name) ? reads[name] : undefined;
@@ -178,13 +209,43 @@ export function createVendorApps(
         }
       });
     },
+    async canDraftEmail(companyId) {
+      if (!(await agreedToDrafts(companyId))) return false;
+      try {
+        await freshLogin(companyId, "gmail");
+        return true;
+      } catch (error) {
+        if (error instanceof ReconnectError || error instanceof NotConnectedError) return false;
+        throw error;
+      }
+    },
+    async draftEmail(companyId, { to, subject, body }) {
+      if (!(await agreedToDrafts(companyId))) {
+        throw new NotConnectedError("Gmail is not connected for writing drafts.");
+      }
+      const signal = AbortSignal.timeout(TIMEOUT_MS);
+      const draft = await withSession(companyId, "gmail", signal, (session) =>
+        session.call("create_draft", { to: [to], subject, body }),
+      );
+      const id = (draft as { id?: unknown } | null)?.id;
+      if (typeof id !== "string" || !id) throw new Error("Gmail did not say which draft it made");
+      return { id };
+    },
     async disconnect(companyId, app) {
       const secret = await connections.secret(key(companyId, app));
       if (!secret) return null;
-      const cancelled = await revokeVendorLogin(catalog[app], JSON.parse(secret) as VendorLogin);
+      const { issuer, isShared } = catalog[app].signIn;
+      const keptFor = isShared
+        ? (await connected(companyId)).filter(
+            (other) => other !== app && catalog[other].signIn.issuer === issuer,
+          )
+        : [];
+      const cancelled =
+        keptFor.length === 0 &&
+        (await revokeVendorLogin(catalog[app], JSON.parse(secret) as VendorLogin));
       // Forget it either way. The owner is told when the vendor still has it.
       await connections.remove(key(companyId, app));
-      return { cancelled };
+      return { cancelled, keptFor };
     },
   };
 }

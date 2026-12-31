@@ -1,10 +1,16 @@
-// Signing in at a vendor's MCP server. NiloBot registers itself there, so nobody has to create an
-// app first: https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization
+// Signing in at a vendor's MCP server. NiloBot registers itself there where it can, so nobody has to
+// create an app first: https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization
 import { createHash, randomBytes } from "node:crypto";
 import { ReconnectError } from "../google/oauth.js";
 import type { VendorApp } from "./apps.js";
 
 const TIMEOUT_MS = 20_000;
+
+/** An app that we made at a vendor ourselves, because it does not let us register. */
+export interface OwnClient {
+  id: string;
+  secret: string;
+}
 
 /** Everything needed to keep using a connection. Secret. */
 export interface VendorLogin {
@@ -26,6 +32,7 @@ interface Answer {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number | string;
+  scope?: string;
   error?: string;
   error_description?: string;
 }
@@ -64,11 +71,8 @@ function loginFrom(clientId: string, answer: Answer, before: string | null): Ven
   };
 }
 
-export async function startVendorSignIn(
-  { label, resource, signIn }: VendorApp,
-  redirectUri: string,
-): Promise<VendorSignIn> {
-  const registered = await post(signIn.register, {
+async function register(label: string, address: string, redirectUri: string): Promise<string> {
+  const registered = await post(address, {
     client_name: "NiloBot",
     redirect_uris: [redirectUri],
     grant_types: ["authorization_code", "refresh_token"],
@@ -77,6 +81,29 @@ export async function startVendorSignIn(
   });
   const clientId = registered.answer.client_id;
   if (!registered.ok || !clientId) throw failure(label, registered);
+  return clientId;
+}
+
+function ownClient(label: string, own: OwnClient | null): OwnClient {
+  if (!own) throw new Error(`${label} is not set up on this computer. See .env.example.`);
+  return own;
+}
+
+/** Which app of ours is asking. The secret is only for an app we made ourselves. */
+const identify = ({ label, signIn }: VendorApp, clientId: string, own: OwnClient | null) => ({
+  client_id: clientId,
+  ...(!signIn.register && { client_secret: ownClient(label, own).secret }),
+});
+
+export async function startVendorSignIn(
+  app: VendorApp,
+  redirectUri: string,
+  own: OwnClient | null,
+): Promise<VendorSignIn> {
+  const { label, resource, signIn } = app;
+  const clientId = signIn.register
+    ? await register(label, signIn.register, redirectUri)
+    : ownClient(label, own).id;
 
   const state = randomBytes(24).toString("base64url");
   const verifier = randomBytes(48).toString("base64url");
@@ -90,7 +117,7 @@ export async function startVendorSignIn(
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
     state,
-    resource,
+    ...(resource && { resource }),
   }).toString();
 
   return {
@@ -107,32 +134,53 @@ export async function startVendorSignIn(
         signIn.token,
         new URLSearchParams({
           grant_type: "authorization_code",
-          client_id: clientId,
+          ...identify(app, clientId, own),
           code,
           code_verifier: verifier,
           redirect_uri: redirectUri,
-          resource,
+          ...(resource && { resource }),
         }),
       );
       const login = result.ok ? loginFrom(clientId, result.answer, null) : null;
       if (!login) throw failure(label, result);
+      if (signIn.isShared) assertGranted(label, signIn.scope, result.answer.scope);
       return login;
     },
   };
 }
 
+/**
+ * Google lets the owner leave out permissions, and could give more than we asked for. The login is
+ * then dropped here, not cancelled, because that would end the vendor's other apps too.
+ */
+function assertGranted(label: string, asked = "", given = ""): void {
+  const wanted = asked.split(" ");
+  const granted = given.split(" ").filter(Boolean);
+  if (wanted.some((scope) => !granted.includes(scope))) {
+    throw new Error(`${label} was not connected. Try again, and tick every box on Google's page.`);
+  }
+  const extra = granted.filter((scope) => !wanted.includes(scope));
+  if (extra.length > 0) {
+    throw new Error(
+      `${label} was not connected: Google gave more than we asked for (${extra.join(", ")}).`,
+    );
+  }
+}
+
 export async function renewVendorLogin(
-  { label, resource, signIn }: VendorApp,
+  app: VendorApp,
   { clientId, refreshToken }: VendorLogin,
+  own: OwnClient | null,
 ): Promise<VendorLogin> {
+  const { label, resource, signIn } = app;
   if (!refreshToken) throw new ReconnectError(`Connect ${label} again`);
   const result = await post(
     signIn.token,
     new URLSearchParams({
       grant_type: "refresh_token",
-      client_id: clientId,
+      ...identify(app, clientId, own),
       refresh_token: refreshToken,
-      resource,
+      ...(resource && { resource }),
     }),
   );
   if (["invalid_grant", "invalid_client"].includes(result.answer.error ?? "")) {

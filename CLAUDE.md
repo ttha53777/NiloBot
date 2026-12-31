@@ -19,7 +19,7 @@ The product connects to whatever a company runs on, understands the business and
 company uses different apps, so never assume a particular one. Many have no website.
 
 Current phase: **1 (a working agent)**, see `docs/roadmap.md`. Working so far: `core`, `db`, `runtime`, the
-spending cap in `policy`, reading public websites and connecting apps read-only, Google's through Composio (ADR-0010) and others through their vendors' MCP servers (ADR-0011), in `capabilities`, the model gateway in
+spending cap in `policy`, reading public websites and connecting apps read-only, through their vendors' own MCP servers, Google's included (ADR-0011, ADR-0017), and Google Ads, Analytics and Search Console through Composio (ADR-0010), in `capabilities`, the model gateway in
 `inference`, saved facts in `memory`, and in `agent` the agent loop (ADR-0007) and the rule-based
 website check. Other packages are placeholders. Our own loop is the agent (ADR-0015, proposed on this branch).
 Hermes, two containers per company (ADR-0012), is optional: an office with private data and no internet, and a

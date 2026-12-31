@@ -7,13 +7,17 @@ import {
   createVendorApps,
   googleAppNames,
   type GoogleAppName,
+  type VendorAppName,
 } from "@nilobot/capabilities";
+import type { CompanyId } from "@nilobot/core";
 import type { Db } from "@nilobot/db";
 
 /** Everything needed to use connected apps, from the settings in .env. */
 export function openApps(db: Db, env: NodeJS.ProcessEnv) {
   const connections = createConnections(db, createVault(env["ENCRYPTION_KEY"]));
-  const vendors = createVendorApps(connections);
+  const id = env["GOOGLE_CLIENT_ID"];
+  const secret = env["GOOGLE_CLIENT_SECRET"];
+  const vendors = createVendorApps(connections, { google: id && secret ? { id, secret } : null });
 
   const apiKey = env["COMPOSIO_API_KEY"];
   // Only for apps that Composio's Google sign-in does not cover.
@@ -28,6 +32,12 @@ export function openApps(db: Db, env: NodeJS.ProcessEnv) {
   return {
     vendors,
     all: combineApps(google, vendors),
+    /**
+     * Gmail and other Workspace apps used to go through Composio. Forgets such an old connection, and
+     * returns whether there was one.
+     */
+    leaveComposio: (companyId: CompanyId, app: VendorAppName) =>
+      google ? google.disconnect(companyId, app) : Promise.resolve(false),
     google() {
       if (!google) throw new Error("Set COMPOSIO_API_KEY. See .env.example.");
       return google;

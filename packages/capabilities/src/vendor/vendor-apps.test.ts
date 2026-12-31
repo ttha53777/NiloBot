@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { CompanyId } from "@nilobot/core";
 import { companies } from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { NotConnectedError } from "../composio/linked-apps.js";
 import { createConnections, type Connections } from "../connections/connections.js";
 import { createVault } from "../connections/vault.js";
@@ -29,6 +29,12 @@ let vendor: {
   calls: { name: string; arguments: Record<string, unknown> }[];
   tools: object[];
   canRevoke: boolean;
+  /** What Google says it allowed. */
+  granted?: string;
+  /** What came with the last request for a login. */
+  form?: URLSearchParams;
+  /** What the next tool call answers instead of a plain "ok". */
+  answer?: { status: number; result?: object };
 };
 
 beforeAll(async () => {
@@ -49,6 +55,7 @@ beforeAll(async () => {
           access_token: vendor.valid,
           refresh_token: vendor.refresh,
           expires_in: 3600,
+          scope: vendor.granted,
         });
       };
       if (request.url === "/register") return send(201, { client_id: "client" });
@@ -58,6 +65,7 @@ beforeAll(async () => {
       }
       if (request.url === "/token") {
         const form = new URLSearchParams(body);
+        vendor.form = form;
         if (form.get("grant_type") === "refresh_token") {
           vendor.renewals++;
           const known = form.get("refresh_token") === vendor.refresh;
@@ -82,6 +90,7 @@ beforeAll(async () => {
       if (method === "notifications/initialized") return send(202);
       if (method === "tools/list") return send(200, { id, result: { tools: vendor.tools } });
       vendor.calls.push(params);
+      if (vendor.answer) return send(vendor.answer.status, { id, result: vendor.answer.result });
       send(200, { id, result: { content: [{ type: "text", text: '{"ok":true}' }] } });
     });
   });
@@ -108,7 +117,7 @@ beforeEach(() => {
     server: `${address}/mcp`,
     signIn: testSignIn(),
   };
-  apps = createVendorApps(connections, { ...vendorApps, wordpress });
+  apps = createVendorApps(connections, { catalog: { ...vendorApps, wordpress } });
 });
 
 const testSignIn = () => ({
@@ -184,8 +193,10 @@ test("renews a refused login once for everyone who needs it, and keeps the new o
   expect(vendor.renewals).toBe(1);
 
   apps = createVendorApps(connections, {
-    ...vendorApps,
-    wordpress: { ...vendorApps.wordpress, server: `${address}/mcp` },
+    catalog: {
+      ...vendorApps,
+      wordpress: { ...vendorApps.wordpress, server: `${address}/mcp` },
+    },
   });
   await read(companyId);
   expect(vendor.renewals).toBe(1);
@@ -206,9 +217,11 @@ async function calendly(...tools: object[]) {
   vendor.tools = tools;
   const signedIn = vendorApps.calendly;
   apps = createVendorApps(connections, {
-    ...vendorApps,
-    wordpress: { ...vendorApps.wordpress, signIn: testSignIn() },
-    calendly: { ...signedIn, server: `${address}/mcp` },
+    catalog: {
+      ...vendorApps,
+      wordpress: { ...vendorApps.wordpress, signIn: testSignIn() },
+      calendly: { ...signedIn, server: `${address}/mcp` },
+    },
   });
   const companyId = await addCompany();
   await apps.save(companyId, "calendly", await signIn());
@@ -267,13 +280,13 @@ test("never puts a fixed value under another name", async () => {
 test("disconnecting cancels the login, and forgets it even if that fails", async () => {
   const first = await connected();
   const token = vendor.refresh;
-  expect(await apps.disconnect(first, "wordpress")).toEqual({ cancelled: true });
+  expect(await apps.disconnect(first, "wordpress")).toEqual({ cancelled: true, keptFor: [] });
   expect(vendor.revoked).toEqual([token]);
   expect(await apps.disconnect(first, "wordpress")).toBeNull();
 
   const second = await connected();
   vendor.canRevoke = false;
-  expect(await apps.disconnect(second, "wordpress")).toEqual({ cancelled: false });
+  expect(await apps.disconnect(second, "wordpress")).toEqual({ cancelled: false, keptFor: [] });
   expect(await apps.connected(second)).toEqual([]);
 });
 
@@ -281,6 +294,131 @@ test("a login that is renewed while disconnecting does not come back", async () 
   const connection = { companyId: await addCompany(), app: "calendly" as const, account: "vendor" };
   await connections.renew(connection, "late");
   expect(await connections.secret(connection)).toBeNull();
+});
+
+describe("Google", () => {
+  const READ = "https://www.googleapis.com/auth/gmail.readonly";
+  const WRITE = "https://www.googleapis.com/auth/gmail.compose";
+  const DRAFT = { to: "a@b.example", subject: "Hi", body: "Hello" };
+  const own = { id: "our-app", secret: "our-secret" };
+  const at = (app: VendorApp): VendorApp => ({
+    ...app,
+    server: `${address}/mcp`,
+    signIn: {
+      ...app.signIn,
+      token: `${address}/token`,
+      revoke: `${address}/revoke`,
+    },
+  });
+  const open = (google: typeof own | null) =>
+    createVendorApps(connections, {
+      catalog: {
+        ...vendorApps,
+        gmail: at(vendorApps.gmail),
+        google_docs: at(vendorApps.google_docs),
+      },
+      google,
+    });
+  const signInTo = async (app: "gmail" | "google_docs", granted: string) => {
+    vendor.granted = granted;
+    const started = await apps.start(app, HERE);
+    const url = new URL(started.url);
+    vendor.challenge = url.searchParams.get("code_challenge") ?? "";
+    const state = url.searchParams.get("state") ?? "";
+    return { url, login: await started.finish(new URL(`${HERE}?code=code&state=${state}`)) };
+  };
+  const withGmail = async () => {
+    const companyId = await addCompany();
+    await apps.save(companyId, "gmail", (await signInTo("gmail", `${WRITE} ${READ}`)).login);
+    return companyId;
+  };
+  beforeEach(() => {
+    apps = open(own);
+    vendor.tools = [tool("search_threads", "query", "pageSize"), tool("create_draft")];
+  });
+
+  test("signs in with our own app, and asks only for what it needs", async () => {
+    const { url } = await signInTo("gmail", `${READ} ${WRITE}`);
+    expect(url.origin).toBe("https://accounts.google.com");
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({
+      client_id: "our-app",
+      access_type: "offline",
+      scope: `${READ} ${WRITE}`,
+    });
+    expect(url.href).not.toContain("our-secret");
+    expect(url.searchParams.has("resource")).toBe(false);
+    expect(vendor.form!.get("client_secret")).toBe("our-secret");
+    await expect(open(null).start("gmail", HERE)).rejects.toThrow("not set up");
+  });
+
+  test("refuses too little and too much permission, without ending other Google apps", async () => {
+    await expect(signInTo("gmail", READ)).rejects.toThrow("tick every box");
+    await expect(signInTo("gmail", `${READ} ${WRITE} https://mail.google.com/`)).rejects.toThrow(
+      "more than we asked for",
+    );
+    expect(vendor.revoked).toEqual([]);
+  });
+
+  test("reads, and renews its login with our app's secret", async () => {
+    const companyId = await withGmail();
+    vendor.valid = "changed";
+    await apps.execute(companyId, "gmail", "search", { query: "in:inbox" });
+    expect(vendor.calls).toEqual([
+      { name: "search_threads", arguments: { query: "in:inbox", pageSize: 20 } },
+    ]);
+    expect(vendor.form!.get("client_secret")).toBe("our-secret");
+    await expect(apps.execute(companyId, "gmail", "create_draft", {})).rejects.toThrow(
+      "not allowed",
+    );
+  });
+
+  test("makes a draft and says which one", async () => {
+    const companyId = await withGmail();
+    expect(await apps.canDraftEmail(companyId)).toBe(true);
+    vendor.answer = { status: 200, result: { structuredContent: { id: "r-1" } } };
+    expect(await apps.draftEmail(companyId, DRAFT)).toEqual({ id: "r-1" });
+    expect(vendor.calls).toEqual([
+      { name: "create_draft", arguments: { to: ["a@b.example"], subject: "Hi", body: "Hello" } },
+    ]);
+  });
+
+  test("never calls a draft made without its ID", async () => {
+    const companyId = await withGmail();
+    await expect(apps.draftEmail(companyId, DRAFT)).rejects.toThrow("did not say which draft");
+    expect(vendor.calls).toHaveLength(1);
+  });
+
+  test("cannot draft without a yes to drafts, or once the login has ended", async () => {
+    const stranger = await addCompany();
+    expect(await apps.canDraftEmail(stranger)).toBe(false);
+    await expect(apps.draftEmail(stranger, DRAFT)).rejects.toThrow(NotConnectedError);
+
+    const companyId = await addCompany();
+    const { login } = await signInTo("gmail", `${READ} ${WRITE}`);
+    await apps.save(companyId, "gmail", { ...login, expiresAt: Date.now() });
+    vendor.refresh = "cancelled";
+    expect(await apps.canDraftEmail(companyId)).toBe(false);
+  });
+
+  test("cancels at Google only with the last Google app, because that ends all of them", async () => {
+    const companyId = await withGmail();
+    const docs = await signInTo(
+      "google_docs",
+      "https://www.googleapis.com/auth/documents.readonly",
+    );
+    await apps.save(companyId, "google_docs", docs.login);
+    expect(await apps.disconnect(companyId, "gmail")).toEqual({
+      cancelled: false,
+      keptFor: ["google_docs"],
+    });
+    expect(vendor.revoked).toEqual([]);
+    expect(await apps.connected(companyId)).toEqual(["google_docs"]);
+    expect(await apps.disconnect(companyId, "google_docs")).toEqual({
+      cancelled: true,
+      keptFor: [],
+    });
+    expect(vendor.revoked).toHaveLength(1);
+  });
 });
 
 test("every app only uses safe addresses, reads, and says what it allows", () => {

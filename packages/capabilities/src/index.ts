@@ -32,7 +32,7 @@ export {
   type VendorApp,
   type VendorAppName,
 } from "./vendor/apps.js";
-export type { VendorLogin, VendorSignIn } from "./vendor/oauth.js";
+export type { OwnClient, VendorLogin, VendorSignIn } from "./vendor/oauth.js";
 export { createVendorApps, type VendorApps } from "./vendor/vendor-apps.js";
 export { createVault, type Vault } from "./connections/vault.js";
 export type { Email, EmailSummary } from "./google/gmail-message.js";

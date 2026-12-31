@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   googleAppNames,
   googleApps,
+  isGoogleApp,
   McpError,
   vendorAppNames,
   vendorApps,
@@ -53,12 +54,8 @@ it("sends only what the app allows, and escapes what goes into a search", async 
   const context = { companyId, idempotencyKey: "k", signal: new AbortController().signal };
   const call = { id: "a", name: "find_file", arguments: '{"words":"Jo\'s menu"}' };
   await toolbox.call(call, context);
-  expect(execute.mock.lastCall!.slice(0, 3)).toEqual([
-    companyId,
-    "google_drive",
-    "GOOGLEDRIVE_FIND_FILE",
-  ]);
-  expect(execute.mock.lastCall![3]["q"]).toContain("Jo\\'s menu");
+  expect(execute.mock.lastCall!.slice(0, 3)).toEqual([companyId, "google_drive", "search"]);
+  expect(execute.mock.lastCall![3]["query"]).toContain("Jo\\'s menu");
 });
 
 it("lets the input choose only between allowed reads", async () => {
@@ -106,13 +103,22 @@ it("tells the model what an app said, but not what broke on our side", async () 
 });
 
 it("has a tool for everything each app allows, and for nothing else", async () => {
-  expect(googleAppTools.map(({ action }) => action).sort()).toEqual(
+  const throughComposio = googleAppTools.filter(({ app }) => isGoogleApp(app));
+  expect(throughComposio.map(({ action }) => action).sort()).toEqual(
     googleAppNames.flatMap((app) => googleApps[app].tools).sort(),
   );
 
   const context = { companyId, idempotencyKey: "k", signal: new AbortController().signal };
   const day = { from: "2026-12-01", to: "2026-12-02" };
   const inputs: Record<string, object[]> = {
+    search_email: [{}],
+    read_email: [{ thread_id: "t" }],
+    list_events: [day],
+    find_file: [{ words: "menu" }],
+    read_document: [{ document_id: "d" }],
+    list_sheet_names: [{ spreadsheet_id: "s" }],
+    read_sheet: [{ spreadsheet_id: "s", range: "Sales!A1:F200" }],
+    read_presentation: [{ presentation_id: "p" }],
     list_bookings: [{ user_uri: "https://api.calendly.com/users/A", ...day }],
     list_booking_guests: [{ booking: "abc" }],
     search_notion: [{ query: "menu" }],

@@ -27,9 +27,13 @@ try {
   const apps = openApps(database.db, process.env);
   const companyId = await findOrAddCompany(database.db, company);
   const label = appLabel(app);
-  const done = isVendorApp(app)
-    ? await apps.vendors.disconnect(companyId, app)
-    : (await apps.google().disconnect(companyId, app)) && { cancelled: true };
+  const disconnect = async () => {
+    const cancelled = { cancelled: true, keptFor: [] };
+    if (!isVendorApp(app)) return (await apps.google().disconnect(companyId, app)) && cancelled;
+    const wasOld = await apps.leaveComposio(companyId, app);
+    return (await apps.vendors.disconnect(companyId, app)) ?? (wasOld && cancelled);
+  };
+  const done = await disconnect();
   // Also when it was not connected, so that this can be repeated if deleting failed halfway.
   if (usesHermes(company, process.env)) {
     await wipeHermes();
@@ -42,7 +46,12 @@ try {
   } else {
     const forgotten = await forgetConversationsThatUsed(database.db, companyId, appToolNames(app));
     console.log(`Disconnected ${label}, and deleted ${forgotten} conversations that used it.`);
-    if (!done.cancelled) {
+    if (done.keptFor.length > 0) {
+      const others = done.keptFor.map(appLabel).join(", ");
+      console.log(
+        `Google cannot take back one app at a time, so its permission stays until you also disconnect ${others}. NiloBot deleted its own login for ${label}.`,
+      );
+    } else if (!done.cancelled) {
       console.log(`${label} may still list NiloBot. Remove it in your ${label} settings too.`);
     }
   }
