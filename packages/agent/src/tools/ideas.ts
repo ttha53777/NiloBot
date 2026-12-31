@@ -47,6 +47,12 @@ export const ideaTools = (ideas: Ideas) => [
       noticed: line(300).describe("What you noticed, in one plain sentence"),
       evidence: line(500).describe("Where you saw it, with the numbers, names and dates"),
       why: line(300).describe("Why it matters for the business, in one plain sentence"),
+      useful_until: z.iso
+        .date()
+        .optional()
+        .describe(
+          "The last day on which a yes still helps, as YYYY-MM-DD, such as the day a customer decides. Leave it out if there is no deadline",
+        ),
       action: z.discriminatedUnion("kind", [
         z.object({
           kind: z
@@ -72,14 +78,16 @@ export const ideaTools = (ideas: Ideas) => [
     effect: "internal",
     activity: "Writing down an idea",
     tellOwner: "I have saved one idea for you. It is waiting for your yes or no.",
-    run: async (idea, { companyId, runId }) => {
-      switch (await ideas.suggest(companyId, idea, runId)) {
+    run: async ({ useful_until: usefulUntil, ...idea }, { companyId, runId }) => {
+      switch (await ideas.suggest(companyId, { ...idea, usefulUntil }, runId)) {
         case "saved":
           return "Saved. The owner will see it. Nothing has been done yet.";
         case "known":
           throw new ToolError("This topic was suggested before. Do not suggest it again.");
         case "one-per-run":
           throw new ToolError("You already saved one idea now. Mention the rest in your reply.");
+        case "too-late":
+          throw new ToolError("That day has passed, so the owner can do nothing with it any more.");
         case "wrong-recipient":
           throw new ToolError(
             "This work is about one person's message, so the email may only go to that person. Use the address you were given.",

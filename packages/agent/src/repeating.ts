@@ -10,6 +10,7 @@ import {
   repeatingWork,
   type Db,
 } from "@nilobot/db";
+import { createPauseSwitch } from "@nilobot/policy";
 import { defineWorkflow } from "@nilobot/runtime";
 import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { createIdeas, type NewIdea } from "./ideas.js";
@@ -123,6 +124,7 @@ export function createRepeatingCheck({
   return defineWorkflow<null, void>("repeating-check", async (ctx) => {
     const { companyId } = ctx;
     await ctx.step("look", async () => {
+      if (await createPauseSwitch(db).isPaused(companyId)) return;
       const work = (await repeating.list(companyId)).find(
         ({ kind }) => kind === "unanswered_customers",
       );

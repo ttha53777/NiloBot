@@ -9,7 +9,7 @@ import {
 import { defineWorkflow } from "@nilobot/runtime";
 import { createRunStore, readHistory } from "../loop/conversation.js";
 import { createLiveFeed, type LiveFeed } from "../loop/live.js";
-import { FAILED, OUT_OF_TIME, OVER_CAP, say, type AgentRunInput } from "../loop/run.js";
+import { FAILED, OUT_OF_TIME, OVER_CAP, PAUSED, say, type AgentRunInput } from "../loop/run.js";
 import type { HermesClient, HermesEvent, HermesRun } from "./client.js";
 
 export interface HermesOptions {
@@ -17,7 +17,7 @@ export interface HermesOptions {
   hermes: HermesClient;
   /** The model behind Hermes, to work out what a run cost. */
   routeFor: ModelServerOptions["routeFor"];
-  overCapSince: ModelServer["overCapSince"];
+  refusedSince: ModelServer["refusedSince"];
   /** What the company has to work with, see `describeSituation`. */
   situation: (companyId: CompanyId) => Promise<string>;
   maxMs?: number;
@@ -44,7 +44,7 @@ type Outcome = { text: string; run?: HermesRun } | { text: string; failure: stri
  * workflow name (ADR-0005).
  */
 export function createHermesRun(options: HermesOptions) {
-  const { db, hermes, routeFor, overCapSince, situation, maxMs = DEFAULT_MAX_MS } = options;
+  const { db, hermes, routeFor, refusedSince, situation, maxMs = DEFAULT_MAX_MS } = options;
 
   return defineWorkflow("hermes-run", async (ctx, { threadId, messageId }: AgentRunInput) => {
     const { companyId } = ctx;
@@ -80,7 +80,8 @@ export function createHermesRun(options: HermesOptions) {
         } finally {
           watching.abort();
         }
-        if (overCapSince(companyId, started)) outcome = { text: OVER_CAP, failure: "over-cap" };
+        const refused = refusedSince(companyId, started);
+        if (refused) outcome = { text: refused === "paused" ? PAUSED : OVER_CAP, failure: refused };
         if ("failure" in outcome) {
           console.error(`Hermes run ${runId} failed: ${outcome.failure}`);
           const { text, failure } = outcome;

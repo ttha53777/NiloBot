@@ -50,6 +50,50 @@ it("lists what was answered with its proof, and leaves out what still waits", as
   expect(await ideas.answered(companyId)).toMatchObject([{ status: "done", proof }]);
 });
 
+describe("time", () => {
+  const DAY = 86_400_000;
+  const day = (offset: number) => new Date(Date.now() + offset * DAY).toISOString().slice(0, 10);
+  const until = (topic: string, usefulUntil?: string) =>
+    ideas.suggest(companyId, {
+      topic,
+      noticed: topic,
+      evidence: "e",
+      why: "w",
+      action: { kind: "advice", text: "t" },
+      usefulUntil,
+    });
+
+  it("asks first about what runs out first", async () => {
+    await until("no-deadline");
+    await until("soon", day(2));
+    expect(await ideas.next(companyId, "proposed")).toMatchObject({
+      topic: "soon",
+      answerBy: day(2),
+    });
+  });
+
+  it("refuses what is already too late, and keeps nothing longer than two weeks", async () => {
+    expect(await until("late", day(-2))).toBe("too-late");
+    expect(await until("today", day(0))).toBe("saved");
+    await database.admin.delete(ideasTable).where(eq(ideasTable.companyId, companyId));
+    await until("far", day(90));
+    const { answerBy } = (await ideas.next(companyId, "proposed"))!;
+    expect([day(13), day(14)]).toContain(answerBy);
+  });
+
+  it("closes what nobody answered, which makes room for something else", async () => {
+    for (const topic of ["a", "b", "c", "d", "e"]) await until(topic);
+    expect(await until("f")).toBe("too-many");
+    await database.admin
+      .update(ideasTable)
+      .set({ expiresAt: new Date(Date.now() - 60_000) })
+      .where(and(eq(ideasTable.companyId, companyId), eq(ideasTable.topic, "a")));
+    expect(await until("f")).toBe("saved");
+    expect((await ideas.next(companyId, "proposed"))!.topic).toBe("b");
+    expect(await ideas.answered(companyId)).toMatchObject([{ noticed: "a", status: "expired" }]);
+  });
+});
+
 describe("in a conversation about one person's message", () => {
   const email = (topic: string, to: string, runId?: string) =>
     ideas.suggest(

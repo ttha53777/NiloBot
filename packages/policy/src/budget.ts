@@ -24,7 +24,9 @@ export type ReserveResult =
   | { status: "reserved" }
   /** This key was already paid for, by an earlier run of the same step. */
   | { status: "already-settled" }
-  | { status: "over-cap"; remainingMicros: number };
+  | { status: "over-cap"; remainingMicros: number }
+  /** The owner switched NiloBot off. */
+  | { status: "paused" };
 
 export interface Budget {
   /** Sets money aside. Only spend if this returns "reserved". */
@@ -52,11 +54,12 @@ export function createBudget(db: Db): Budget {
         // The row lock makes reservations for one company take turns, so two tasks cannot
         // both spend the last dollar.
         const [company] = await tx
-          .select({ cap: companies.monthlySpendCapMicros })
+          .select({ cap: companies.monthlySpendCapMicros, pausedAt: companies.pausedAt })
           .from(companies)
           .where(eq(companies.id, companyId))
           .for("update");
         if (!company) throw new Error("Unknown company");
+        if (company.pausedAt) return { status: "paused" };
 
         const [existing] = await tx
           .select({ status: spendEntries.status })

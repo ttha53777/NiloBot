@@ -6,10 +6,11 @@ import type { AddressInfo } from "node:net";
 import type { AnsweredIdea, Idea, Ideas, RepeatingEntry, RepeatingWork } from "@nilobot/agent";
 import type { CompanyId } from "@nilobot/core";
 import { sendError, sendJson } from "@nilobot/core/private-server";
-import type { Gate } from "@nilobot/policy";
+import type { Gate, PauseSwitch } from "@nilobot/policy";
 
 export interface PageState {
   company: string;
+  isPaused: boolean;
   /** One at a time. The rest is only a number, so the owner is never faced with a pile. */
   idea: Idea | null;
   more: number;
@@ -24,6 +25,7 @@ export interface PageOptions {
   ideas: Ideas;
   repeating: RepeatingWork;
   gate: Gate;
+  pauseSwitch: PauseSwitch;
 }
 
 export interface Page {
@@ -50,7 +52,7 @@ const HEADERS = {
 const ACTION = /^\/api\/(ideas|repeating)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/(\w+)$/;
 
 export async function startPage(options: PageOptions): Promise<Page> {
-  const { company, ideas, repeating, gate } = options;
+  const { company, ideas, repeating, gate, pauseSwitch } = options;
   /** The names of this computer. Set once the port is known. */
   let hosts: string[] = [];
 
@@ -90,7 +92,8 @@ export async function startPage(options: PageOptions): Promise<Page> {
   }
 
   async function state(): Promise<PageState> {
-    const [idea, past, work, answered] = await Promise.all([
+    const [isPaused, idea, past, work, answered] = await Promise.all([
+      pauseSwitch.isPaused(company.id),
       ideas.next(company.id, "proposed"),
       ideas.past(company.id),
       repeating.list(company.id),
@@ -99,6 +102,7 @@ export async function startPage(options: PageOptions): Promise<Page> {
     const waiting = past.filter(({ status }) => status === "proposed").length;
     return {
       company: company.name,
+      isPaused,
       idea,
       more: Math.max(0, waiting - 1),
       repeating: work,
@@ -108,6 +112,14 @@ export async function startPage(options: PageOptions): Promise<Page> {
 
   /** Null for anything that is not a known action. */
   async function act(path: string): Promise<object | null> {
+    if (path === "/api/pause") {
+      await pauseSwitch.pause(company.id);
+      return { isPaused: true };
+    }
+    if (path === "/api/resume") {
+      await pauseSwitch.resume(company.id);
+      return { isPaused: false };
+    }
     const [, what, id = "", action] = ACTION.exec(path) ?? [];
     switch (`${what}/${action}`) {
       case "ideas/yes":

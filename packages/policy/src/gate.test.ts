@@ -4,6 +4,7 @@ import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createGate, NotDone, type Gate } from "./gate.js";
+import { createPauseSwitch } from "./pause.js";
 
 const EMAIL: IdeaAction = { kind: "email_draft", to: "a@b.example", subject: "Hi", body: "Hello" };
 
@@ -119,4 +120,32 @@ it("does nothing after a no, or for another company's idea", async () => {
   await gate.decline(companyId, id);
   expect(await gate.carryOut(companyId, id)).toEqual({ status: "answered" });
   expect(perform).not.toHaveBeenCalled();
+});
+
+it("does nothing while paused, also when the pause comes in between, and keeps the idea open", async () => {
+  const pauseSwitch = createPauseSwitch(database.db);
+  const id = await propose();
+  await pauseSwitch.pause(companyId);
+  expect((await gate.carryOut(companyId, id)).status).toBe("blocked");
+  await pauseSwitch.resume(companyId);
+  missing.mockImplementationOnce(async () => {
+    await pauseSwitch.pause(companyId);
+    return null;
+  });
+  expect((await gate.carryOut(companyId, id)).status).toBe("blocked");
+  expect(perform).not.toHaveBeenCalled();
+  await gate.decline(companyId, id); // Saying no is always possible.
+  expect((await saved(id)).status).toBe("declined");
+});
+
+it("refuses a yes that comes too late, and logs that it ran out", async () => {
+  const id = await propose();
+  await database.admin
+    .update(ideas)
+    .set({ expiresAt: new Date(Date.now() - 60_000) })
+    .where(eq(ideas.id, id));
+  expect(await gate.carryOut(companyId, id)).toEqual({ status: "expired" });
+  expect(await gate.carryOut(companyId, id)).toEqual({ status: "expired" });
+  expect(perform).not.toHaveBeenCalled();
+  expect(await log()).toEqual(["idea.expired"]);
 });

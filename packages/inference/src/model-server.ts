@@ -17,8 +17,8 @@ import { estimateTokens, eventsIn, httpError, type Chunk } from "./chat-completi
 import { priceOf } from "./gateway.js";
 
 export interface ModelServer extends PrivateServer {
-  /** Whether this company was refused since then because it reached its spending cap. */
-  overCapSince(companyId: CompanyId, since: number): boolean;
+  /** Why this company was refused since then, or null if it was not. */
+  refusedSince(companyId: CompanyId, since: number): "over-cap" | "paused" | null;
 }
 
 const MAX_OUTPUT_TOKENS = 16_000;
@@ -62,7 +62,7 @@ export async function startModelServer({
   clients,
   port,
 }: ModelServerOptions): Promise<ModelServer> {
-  const refused = new Map<CompanyId, number>();
+  const refused = new Map<CompanyId, { at: number; why: "over-cap" | "paused" }>();
 
   const server = await startPrivateServer({
     clients,
@@ -101,9 +101,12 @@ export async function startModelServer({
       runId: await runFor(companyId),
       maxMicros: priceOf(route, inputTokens, body.max_tokens),
     });
-    if (reservation.status === "over-cap") {
-      refused.set(companyId, Date.now());
-      return sendError(response, 402, "The monthly spending limit is reached", "over_cap");
+    if (reservation.status === "over-cap" || reservation.status === "paused") {
+      const { status } = reservation;
+      refused.set(companyId, { at: Date.now(), why: status });
+      const message =
+        status === "paused" ? "The owner paused NiloBot" : "The monthly spending limit is reached";
+      return sendError(response, 402, message, status === "paused" ? "paused" : "over_cap");
     }
 
     const gone = new AbortController();
@@ -151,7 +154,10 @@ export async function startModelServer({
 
   return {
     ...server,
-    overCapSince: (companyId, since) => (refused.get(companyId) ?? 0) >= since,
+    refusedSince(companyId, since) {
+      const last = refused.get(companyId);
+      return last && last.at >= since ? last.why : null;
+    },
   };
 }
 

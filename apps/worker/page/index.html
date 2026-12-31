@@ -12,9 +12,12 @@
   <body>
     <header>
       <p id="company"></p>
-      <p class="quiet">NiloBot</p>
+      <button id="switch" hidden></button>
     </header>
     <main>
+      <p id="paused" hidden>
+        NiloBot is paused. It reads nothing, spends nothing and does nothing until you switch it on.
+      </p>
       <p id="message" role="status"></p>
       <section id="idea" aria-live="off"></section>
       <section id="repeating" hidden></section>

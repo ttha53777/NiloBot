@@ -39,6 +39,7 @@ async function refresh() {
   shown = text;
   $("company").textContent = state.company;
   document.title = state.idea ? `1 idea for ${state.company}` : `${state.company}, NiloBot`;
+  drawSwitch(state.isPaused);
   drawIdea(state);
   drawRepeating(state.repeating);
   drawAnswered(state.answered);
@@ -78,7 +79,23 @@ async function tryRefresh() {
   }
 }
 
-function drawIdea({ idea, more }) {
+function drawSwitch(isPaused) {
+  $("paused").hidden = !isPaused;
+  const button = el(
+    "button",
+    {
+      id: "switch",
+      onclick: () =>
+        isPaused
+          ? press("/api/resume", () => "NiloBot is on again.")
+          : press("/api/pause", () => ""),
+    },
+    isPaused ? "Switch NiloBot on" : "Pause NiloBot",
+  );
+  $("switch").replaceWith(button);
+}
+
+function drawIdea({ idea, more, isPaused }) {
   if (!idea) {
     $("idea").replaceChildren(
       el("h1", { tabindex: "-1" }, "Nothing needs you right now."),
@@ -86,18 +103,31 @@ function drawIdea({ idea, more }) {
     );
     return;
   }
-  const { id, noticed, evidence, why, action } = idea;
+  const { id, noticed, evidence, why, action, answerBy } = idea;
   $("idea").replaceChildren(
     el("h1", { tabindex: "-1" }, noticed),
     el("p", {}, why),
     el("p", { class: "quiet break" }, `Where I saw it: ${evidence}`),
     drawAction(action),
+    ...(answerBy
+      ? [
+          el(
+            "p",
+            { class: "quiet" },
+            `Answer by ${new Date(answerBy).toLocaleDateString([], { dateStyle: "long", timeZone: "UTC" })}. After that I close it.`,
+          ),
+        ]
+      : []),
     el(
       "div",
       { class: "buttons" },
       el(
         "button",
-        { class: "yes", onclick: () => press(`/api/ideas/${id}/yes`, describeOutcome) },
+        {
+          class: "yes",
+          ...(isPaused && { disabled: "" }),
+          onclick: () => press(`/api/ideas/${id}/yes`, describeOutcome),
+        },
         {
           email_draft: "Yes, save this draft",
           advice: "Yes, I will do it",
@@ -161,6 +191,8 @@ function describeOutcome(outcome) {
       return "Good. I will leave it with you.";
     case "blocked":
       return `Not yet. ${outcome.needs} The idea stays open.`;
+    case "expired":
+      return "That came too late, so I did nothing.";
     case "failed":
       return "That did not work, and nothing was changed. You can still do it yourself.";
     case "unknown":
@@ -225,6 +257,7 @@ const RESULTS = {
   failed: "Did not work. Nothing was changed",
   unknown: "May have happened. Please check",
   with_owner: "Left with you",
+  expired: "Closed. Nobody answered in time",
 };
 const PROOFS = {
   gmail: "Draft in your Gmail",

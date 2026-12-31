@@ -2,7 +2,7 @@
 import { execFile } from "node:child_process";
 import { createIdeas, createRepeatingWork } from "@nilobot/agent";
 import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
-import { createGate } from "@nilobot/policy";
+import { createGate, createPauseSwitch } from "@nilobot/policy";
 import { actionHandlers } from "./actions.js";
 import { findOrAddCompany } from "./company.js";
 import { isDemoCompany } from "./demo.js";
@@ -35,6 +35,7 @@ try {
     ideas,
     repeating: createRepeatingWork(db),
     gate,
+    pauseSwitch: createPauseSwitch(db),
   });
   // Cut off halfway last time. The page then says that it may have happened. Only after the port
   // is ours, so another open page is not in the middle of it.

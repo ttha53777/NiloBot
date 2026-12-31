@@ -4,6 +4,8 @@ import { record } from "@nilobot/audit";
 import type { CompanyId, IdeaAction, Proof } from "@nilobot/core";
 import { ideas, type Db } from "@nilobot/db";
 import { and, eq, sql } from "drizzle-orm";
+import { closeExpired } from "./expiry.js";
+import { isPausedIn } from "./pause.js";
 
 export type Outcome =
   | { status: "done"; proof: Proof }
@@ -15,6 +17,8 @@ export type Outcome =
   | { status: "failed" }
   /** It may have happened, for example if only the answer got lost. It is never repeated. */
   | { status: "unknown" }
+  /** The yes came too late, so nothing happened. */
+  | { status: "expired" }
   /** Someone already answered this idea. */
   | { status: "answered" };
 
@@ -51,11 +55,19 @@ export interface Gate {
   giveUp(companyId: CompanyId, ideaId: string): Promise<void>;
 }
 
+const PAUSED: Outcome = {
+  status: "blocked",
+  needs: "I am paused, so I do nothing right now. Switch me on again first.",
+};
+
 type Status = (typeof ideas.$inferSelect)["status"];
 type Event = Parameters<typeof record>[2]["event"];
 
 export function createGate(db: Db, handlers: ActionHandlers): Gate {
-  /** Moves an idea on and logs it, together. False if it was not in the state `from`. */
+  /**
+   * Moves an idea on and logs it, together. False if it was not in the state `from`. A pause stops
+   * only what has not started yet.
+   */
   const move = (
     companyId: CompanyId,
     ideaId: string,
@@ -65,6 +77,7 @@ export function createGate(db: Db, handlers: ActionHandlers): Gate {
     { proof, detail = {} }: { proof?: Proof; detail?: Record<string, unknown> } = {},
   ) =>
     db.forCompany(companyId, async (tx) => {
+      if (to === "doing" && (await isPausedIn(tx, companyId))) return "paused";
       const [idea] = await tx
         .update(ideas)
         .set({
@@ -84,15 +97,18 @@ export function createGate(db: Db, handlers: ActionHandlers): Gate {
 
   return {
     async carryOut(companyId, ideaId) {
-      const [idea] = await db.forCompany(companyId, (tx) =>
-        tx
-          .select({ action: ideas.action })
+      const { idea, isPaused } = await db.forCompany(companyId, async (tx) => {
+        const isPaused = await isPausedIn(tx, companyId);
+        await closeExpired(tx, companyId);
+        const [idea] = await tx
+          .select({ action: ideas.action, status: ideas.status })
           .from(ideas)
-          .where(
-            and(eq(ideas.companyId, companyId), eq(ideas.id, ideaId), eq(ideas.status, "proposed")),
-          ),
-      );
-      if (!idea) return { status: "answered" };
+          .where(and(eq(ideas.companyId, companyId), eq(ideas.id, ideaId)));
+        return { idea, isPaused };
+      });
+      if (idea?.status === "expired") return { status: "expired" };
+      if (idea?.status !== "proposed") return { status: "answered" };
+      if (isPaused) return PAUSED;
       const { action } = idea; // It never changes after it was saved.
 
       if (action.kind === "advice") {
@@ -105,9 +121,10 @@ export function createGate(db: Db, handlers: ActionHandlers): Gate {
       const handler = handlers[action.kind] as ActionHandler<Doable>;
       const needs = await handler.missing(companyId, action);
       if (needs !== null) return { status: "blocked", needs };
-      if (!(await move(companyId, ideaId, "proposed", "doing", "action.started"))) {
-        return { status: "answered" };
-      }
+      // `missing` can take a while, and the owner may have pressed pause in the meantime.
+      const started = await move(companyId, ideaId, "proposed", "doing", "action.started");
+      if (started === "paused") return PAUSED;
+      if (!started) return { status: "answered" };
 
       let proof: Proof;
       try {

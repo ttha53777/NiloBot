@@ -71,6 +71,8 @@ function report(outcome: Outcome): string {
       return "That did not work, and nothing was changed. You can still do it yourself.";
     case "unknown":
       return "Something went wrong halfway. It may have happened, so check before you do it yourself.";
+    case "expired":
+      return "That came too late, so I did nothing.";
     case "answered":
       return "This was already answered.";
   }
@@ -96,12 +98,13 @@ async function ask(): Promise<"yes" | "no" | "later"> {
   }
 }
 
-function describe({ noticed, evidence, why, action }: Idea): string {
+function describe({ noticed, evidence, why, action, answerBy }: Idea): string {
   return [
     noticed,
     "",
     `Where I saw it: ${evidence}`,
     `Why it matters: ${why}`,
+    ...(answerBy ? [`Answer by: ${answerBy}`] : []),
     "",
     plan(action),
   ].join("\n");

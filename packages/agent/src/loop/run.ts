@@ -35,6 +35,8 @@ const MODEL_TIMEOUT_MS = 180_000;
 
 export const OVER_CAP =
   "I have reached this month's spending limit, so I stopped here. I can continue when the limit is raised or when the new month starts.";
+export const PAUSED =
+  "I am paused, so I stopped here. Switch me on again, and then ask me once more.";
 export const FAILED =
   "Something went wrong on my side and I could not finish this. Please try again.";
 export const OUT_OF_TIME =
@@ -115,13 +117,13 @@ export function createAgentRun({
           onText: (text) => feed.send({ type: "text", text }),
         });
         if (result.status !== "ok") {
-          const overCap = result.status === "over-cap";
-          if (!overCap) console.error(`Agent run ${runId} failed: ${result.reason}`);
+          const isFailure = result.status === "failed";
+          if (isFailure) console.error(`Agent run ${runId} failed: ${result.reason}`);
           await store.saveReply(runId, {
             key: replyKey(turn),
-            content: say(overCap ? OVER_CAP : FAILED),
+            content: say(isFailure ? FAILED : result.status === "paused" ? PAUSED : OVER_CAP),
             mustEnd: true,
-            failure: overCap ? "over-cap" : result.reason,
+            failure: isFailure ? result.reason : result.status,
           });
           return { ended: true };
         }

@@ -37,7 +37,8 @@ After a yes, NiloBot also keeps writing replies for its customers who got no ans
 - **Agent abilities:** add a tool (`packages/agent/src/tools`) with an honest `effect`; don't
   change the loop. Give the agent work only through `postMessage`.
 - **Side effects:** every external action goes through the policy gate (`packages/policy`)
-  and writes an audit record (`packages/audit`). So far that is `createGate().carryOut`, for ideas only.
+  and writes an audit record (`packages/audit`). `createGate().carryOut` carries out ideas. `createReadGate` admits and
+  logs every read of a connected app (ADR-0018). The owner's pause stops both, and all model calls.
   *Temporary exception until the gate exists:* reading public web pages through
   `fetchPublicUrl` or `crawlSite`, and model calls through `createInference`, which reserves money first. Nothing else.
   Reading the founder's own apps through `LinkedApps` and `VendorApps`, on their own computer, is

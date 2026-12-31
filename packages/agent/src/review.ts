@@ -2,6 +2,7 @@
 // agent, as every other request does. What the owner sees is the idea, not the review.
 import type { CompanyId } from "@nilobot/core";
 import type { Db } from "@nilobot/db";
+import { createPauseSwitch } from "@nilobot/policy";
 import { defineWorkflow } from "@nilobot/runtime";
 import { postMessage, startThread } from "./loop/conversation.js";
 import { idFor } from "./stable-id.js";
@@ -26,6 +27,7 @@ export function createDailyReview({
   return defineWorkflow<null, void>("daily-review", async (ctx) => {
     const { companyId } = ctx;
     await ctx.step("ask", async () => {
+      if (await createPauseSwitch(db).isPaused(companyId)) return;
       if (!(await hasSomething(companyId))) return;
       const day = now().toISOString().slice(0, 10);
       // A conversation per day: what was said yesterday would only cost money.

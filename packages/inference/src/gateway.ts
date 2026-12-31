@@ -29,6 +29,8 @@ export type InferenceResult =
       usage: ModelUsage;
     }
   | { status: "over-cap" }
+  /** The owner switched NiloBot off. */
+  | { status: "paused" }
   /** Trying again would not help. The reason is for us, not for the owner. */
   | { status: "failed"; reason: string };
 
@@ -72,6 +74,7 @@ export function createInference({
         maxMicros: priceOf(route, inputTokens, maxOutputTokens),
       });
       if (reservation.status === "over-cap") return { status: "over-cap" };
+      if (reservation.status === "paused") return { status: "paused" };
 
       const started = performance.now();
       try {

@@ -2,6 +2,7 @@ import type { CompanyId } from "@nilobot/core";
 import { agentMessages, companies } from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
 import { startRuntime, type Runtime } from "@nilobot/runtime";
+import { createPauseSwitch } from "@nilobot/policy";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { createDailyReview } from "./review.js";
@@ -49,5 +50,11 @@ it("asks once a day, however often it is started, and in a new conversation each
 it("asks nothing when there is nothing to look at", async () => {
   hasSomething = false;
   await start("empty");
+  expect(await asked()).toEqual([]);
+}, 15_000);
+
+it("asks nothing while paused", async () => {
+  await createPauseSwitch(database.db).pause(companyId);
+  await start("paused");
   expect(await asked()).toEqual([]);
 }, 15_000);

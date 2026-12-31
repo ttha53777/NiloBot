@@ -11,6 +11,7 @@ import {
 } from "@nilobot/capabilities";
 import type { CompanyId } from "@nilobot/core";
 import type { Db } from "@nilobot/db";
+import { createReadGate } from "@nilobot/policy";
 
 /** Everything needed to use connected apps, from the settings in .env. */
 export function openApps(db: Db, env: NodeJS.ProcessEnv) {
@@ -31,7 +32,7 @@ export function openApps(db: Db, env: NodeJS.ProcessEnv) {
     : null;
   return {
     vendors,
-    all: combineApps(google, vendors),
+    all: combineApps(createReadGate(db), google, vendors),
     /**
      * Gmail and other Workspace apps used to go through Composio. Forgets such an old connection, and
      * returns whether there was one.

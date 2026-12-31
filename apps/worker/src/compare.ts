@@ -123,7 +123,7 @@ const hermesRun = createHermesRun({
   db,
   hermes: createHermesClient({ url: OFFICE, key: env["HERMES_OFFICE_KEY"] ?? "" }),
   routeFor: (id) => current().routeFor(id),
-  overCapSince: (id, since) => current().overCapSince(id, since),
+  refusedSince: (id, since) => current().refusedSince(id, since),
   situation: (id) => current().situation(id),
 });
 const runtime = await startRuntime({

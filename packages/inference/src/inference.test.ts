@@ -200,6 +200,8 @@ it("does not call the model without money, or with more text than fits", async (
   answer = called;
   budget.reserve.mockResolvedValue({ status: "over-cap", remainingMicros: 0 });
   expect(await run()).toEqual({ status: "over-cap" });
+  budget.reserve.mockResolvedValueOnce({ status: "paused" });
+  expect(await run()).toEqual({ status: "paused" });
   const long: Message = { role: "user", text: "word ".repeat(10_000) };
   expect(await run({ messages: [long] })).toMatchObject({ status: "failed" });
   expect(called).not.toHaveBeenCalled();

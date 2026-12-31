@@ -89,7 +89,7 @@ pnpm worker                   # in one terminal
 pnpm page "Olive & Ember"     # what it suggests, what it keeps doing and what was done
 ```
 
-The page opens at http://127.0.0.1:4310, for this computer only. `pnpm ideas` and `pnpm repeating` do the same in
+The page opens at http://127.0.0.1:4310, for this computer only. It also has the button that pauses NiloBot. `pnpm ideas` and `pnpm repeating` do the same in
 the terminal.
 
 Once you said yes to a reply for someone who wrote, NiloBot offers to keep doing that. It then looks every 15

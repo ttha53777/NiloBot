@@ -60,7 +60,7 @@ export async function openHermes(
       hermes,
       companyId: undefined,
       routeFor: () => Promise.resolve(privateRoute),
-      overCapSince: () => false,
+      refusedSince: () => null,
       situation: () => Promise.resolve(""),
       stop: () => Promise.resolve(),
     };
@@ -122,7 +122,7 @@ export async function openHermes(
     companyId,
     routeFor,
     situation,
-    overCapSince: (id: CompanyId, since: number) => models.overCapSince(id, since),
+    refusedSince: (id: CompanyId, since: number) => models.refusedSince(id, since),
     stop: async () => {
       await Promise.all([models.stop(), tools.stop(), internet.stop()]);
     },

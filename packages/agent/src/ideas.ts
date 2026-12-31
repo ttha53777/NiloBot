@@ -2,6 +2,7 @@
 // policy gate carries out a yes (ADR-0013).
 import type { CompanyId, IdeaAction, Proof } from "@nilobot/core";
 import { agentRuns, agentThreads, ideas, type Db, type Tx } from "@nilobot/db";
+import { closeExpired } from "@nilobot/policy";
 import { and, asc, count, desc, eq, ne } from "drizzle-orm";
 
 export interface NewIdea {
@@ -11,10 +12,14 @@ export interface NewIdea {
   evidence: string;
   why: string;
   action: IdeaAction;
+  /** The last day it is of any use, as YYYY-MM-DD. Leave out if there is no deadline. */
+  usefulUntil?: string | undefined;
 }
 
-export interface Idea extends NewIdea {
+export interface Idea extends Omit<NewIdea, "usefulUntil"> {
   id: string;
+  /** The last day for a yes, as YYYY-MM-DD. Null if it stays useful. */
+  answerBy: string | null;
 }
 
 export interface AnsweredIdea {
@@ -35,17 +40,19 @@ export interface Ideas {
     companyId: CompanyId,
     idea: NewIdea,
     runId?: string,
-  ): Promise<"saved" | "known" | "too-many" | "one-per-run" | "wrong-recipient">;
+  ): Promise<"saved" | "known" | "too-many" | "one-per-run" | "wrong-recipient" | "too-late">;
   /** Newest first. */
   past(companyId: CompanyId): Promise<{ topic: string; noticed: string; status: IdeaStatus }[]>;
   /** What the owner said yes or no to, and what came of it. The last answer comes first. */
   answered(companyId: CompanyId): Promise<AnsweredIdea[]>;
-  /** The oldest one in this state. */
+  /** The one in this state that runs out first, and then the oldest. */
   next(companyId: CompanyId, status: IdeaStatus): Promise<Idea | null>;
 }
 
 /** More than this waiting would overwhelm the owner. */
 const MAX_WAITING = 5;
+/** Nobody answered for this long, so it was not worth their time. */
+const MAX_DAYS = 14;
 const MAX_PAST = 100;
 const MAX_ANSWERED = 50;
 
@@ -54,7 +61,9 @@ export function createIdeas(db: Db): Ideas {
     and(eq(ideas.companyId, companyId), eq(ideas.status, status));
 
   return {
-    async suggest(companyId, idea, runId) {
+    async suggest(companyId, { usefulUntil, ...idea }, runId) {
+      const expiresAt = expiryOf(idea.action, usefulUntil);
+      if (expiresAt && expiresAt.getTime() <= Date.now()) return "too-late";
       return db.forCompany(companyId, async (tx) => {
         const { action } = idea;
         if (action.kind === "email_draft" && !(await mayWriteTo(tx, companyId, action.to, runId))) {
@@ -67,6 +76,7 @@ export function createIdeas(db: Db): Ideas {
             .where(and(eq(ideas.companyId, companyId), eq(ideas.runId, runId)));
           if (mine) return mine.topic === idea.topic ? "saved" : "one-per-run";
         }
+        await closeExpired(tx, companyId);
         const [waiting] = await tx
           .select({ count: count() })
           .from(ideas)
@@ -74,24 +84,26 @@ export function createIdeas(db: Db): Ideas {
         if ((waiting?.count ?? 0) >= MAX_WAITING) return "too-many";
         const saved = await tx
           .insert(ideas)
-          .values({ companyId, runId, ...idea })
+          .values({ companyId, runId, expiresAt, ...idea })
           .onConflictDoNothing()
           .returning({ id: ideas.id });
         return saved.length > 0 ? "saved" : "known";
       });
     },
     past: (companyId) =>
-      db.forCompany(companyId, (tx) =>
-        tx
+      db.forCompany(companyId, async (tx) => {
+        await closeExpired(tx, companyId);
+        return tx
           .select({ topic: ideas.topic, noticed: ideas.noticed, status: ideas.status })
           .from(ideas)
           .where(eq(ideas.companyId, companyId))
           .orderBy(desc(ideas.createdAt))
-          .limit(MAX_PAST),
-      ),
+          .limit(MAX_PAST);
+      }),
     answered: (companyId) =>
-      db.forCompany(companyId, (tx) =>
-        tx
+      db.forCompany(companyId, async (tx) => {
+        await closeExpired(tx, companyId);
+        return tx
           .select({
             id: ideas.id,
             noticed: ideas.noticed,
@@ -103,11 +115,12 @@ export function createIdeas(db: Db): Ideas {
           .from(ideas)
           .where(and(eq(ideas.companyId, companyId), ne(ideas.status, "proposed")))
           .orderBy(desc(ideas.answeredAt))
-          .limit(MAX_ANSWERED),
-      ),
+          .limit(MAX_ANSWERED);
+      }),
     async next(companyId, status) {
-      const [idea] = await db.forCompany(companyId, (tx) =>
-        tx
+      const [idea] = await db.forCompany(companyId, async (tx) => {
+        await closeExpired(tx, companyId);
+        return tx
           .select({
             id: ideas.id,
             topic: ideas.topic,
@@ -115,15 +128,32 @@ export function createIdeas(db: Db): Ideas {
             evidence: ideas.evidence,
             why: ideas.why,
             action: ideas.action,
+            expiresAt: ideas.expiresAt,
           })
           .from(ideas)
           .where(inState(companyId, status))
-          .orderBy(asc(ideas.createdAt))
-          .limit(1),
-      );
-      return idea ?? null;
+          .orderBy(asc(ideas.expiresAt), asc(ideas.createdAt)) // Without a date comes last.
+          .limit(1);
+      });
+      if (!idea) return null;
+      const { expiresAt, ...rest } = idea;
+      return { ...rest, answerBy: expiresAt && lastDayOf(expiresAt) };
     },
   };
+}
+
+/** So long after a day ended in UTC, it has ended wherever the owner lives. */
+const EVERYWHERE_MS = 12 * 3_600_000;
+
+const lastDayOf = (expiresAt: Date): string =>
+  new Date(expiresAt.getTime() - EVERYWHERE_MS).toISOString().slice(0, 10);
+
+/** Repeating work is offered only once ever, so that offer stays. */
+function expiryOf(action: IdeaAction, usefulUntil: string | undefined): Date | null {
+  if (action.kind === "repeat") return null;
+  const latest = Date.now() + MAX_DAYS * 86_400_000;
+  const lastDay = usefulUntil ? Date.parse(`${usefulUntil}T23:59:59Z`) + EVERYWHERE_MS : latest;
+  return new Date(Math.min(latest, lastDay));
 }
 
 /**

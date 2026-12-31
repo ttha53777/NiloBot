@@ -53,6 +53,8 @@ export const companies = pgTable(
     monthlySpendCapMicros: bigint("monthly_spend_cap_micros", { mode: "number" })
       .notNull()
       .default(20_000_000),
+    /** Set while the owner has NiloBot switched off. Nothing is spent, read or done meanwhile. */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [check("companies_cap_not_negative", sql`${t.monthlySpendCapMicros} >= 0`)],
@@ -319,7 +321,7 @@ export const ideas = pgTable(
      * a `doing` that lasts, because we crashed halfway. `with_owner` is advice the owner accepted.
      */
     status: text("status", {
-      enum: ["proposed", "declined", "doing", "done", "failed", "unknown", "with_owner"],
+      enum: ["proposed", "declined", "doing", "done", "failed", "unknown", "with_owner", "expired"],
     })
       .notNull()
       .default("proposed"),
@@ -327,6 +329,8 @@ export const ideas = pgTable(
     runId: uuid("run_id"),
     /** Where to find what was done. */
     proof: jsonb("proof").$type<Proof>(),
+    /** After this, a yes would come too late. Null if it stays useful. */
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: createdAt(),
     answeredAt: timestamp("answered_at", { withTimezone: true }),
   },
@@ -335,7 +339,7 @@ export const ideas = pgTable(
     index("ideas_company_status").on(t.companyId, t.status, t.createdAt),
     check(
       "ideas_status",
-      sql`${t.status} in ('proposed', 'declined', 'doing', 'done', 'failed', 'unknown', 'with_owner')`,
+      sql`${t.status} in ('proposed', 'declined', 'doing', 'done', 'failed', 'unknown', 'with_owner', 'expired')`,
     ),
   ],
 );
@@ -414,11 +418,15 @@ export const auditLog = pgTable(
       enum: [
         "idea.declined",
         "idea.accepted",
+        "idea.expired",
         "action.started",
         "action.finished",
         "action.failed",
         "action.unknown",
         "research.asked",
+        "app.read",
+        "company.paused",
+        "company.resumed",
       ],
     }).notNull(),
     /** What it is about, such as the ID of an idea. */

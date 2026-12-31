@@ -10,6 +10,7 @@ import {
   type ConnectedApps,
 } from "@nilobot/capabilities";
 import type { Message } from "@nilobot/core";
+import { PausedError } from "@nilobot/policy";
 import { z } from "zod";
 import { TASKS, type AppTool, type Task } from "./app-tool.js";
 import { googleAppTools } from "./google.js";
@@ -45,7 +46,7 @@ function taskIn(json: string): unknown {
 
 /** What the model is told. Null for a mistake of ours, which it cannot do anything about. */
 function explain(error: unknown, label: string): string | null {
-  if (error instanceof NotConnectedError) return error.message;
+  if (error instanceof NotConnectedError || error instanceof PausedError) return error.message;
   if (error instanceof ReconnectError) return `The owner has to connect ${label} again.`;
   // The app itself answered that it could not do this.
   if (error instanceof McpError && error.status === null) return `${label} said: ${error.message}`;
@@ -83,11 +84,14 @@ export function connectedAppTools(apps: ConnectedApps, { openTasks = true } = {}
       activity,
       available: async ({ companyId, history }) =>
         (!openTasks || isOpen(task, history)) && (await apps.connected(companyId)).includes(app),
-      run: async (value, { companyId, signal }) => {
+      run: async (value, { companyId, runId, signal }) => {
         const { action } = definition;
         const chosen = typeof action === "string" ? action : action(value);
         try {
-          return await apps.execute(companyId, app, chosen, definition.arguments(value), signal);
+          return await apps.execute(companyId, app, chosen, definition.arguments(value), {
+            signal,
+            runId,
+          });
         } catch (error) {
           const message = explain(error, appLabel(app));
           if (message === null) throw error;

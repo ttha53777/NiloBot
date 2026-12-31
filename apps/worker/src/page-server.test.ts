@@ -3,7 +3,7 @@ import { createIdeas, createRepeatingWork, type Ideas, type RepeatingWork } from
 import type { CompanyId, IdeaAction } from "@nilobot/core";
 import { companies } from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
-import { createGate } from "@nilobot/policy";
+import { createGate, createPauseSwitch } from "@nilobot/policy";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { actionHandlers } from "./actions.js";
 import { startPage, type Page, type PageState } from "./page-server.js";
@@ -22,7 +22,14 @@ beforeAll(async () => {
 afterAll(() => database.close());
 const open = async (isMadeUp = true) => {
   const gate = createGate(database.db, actionHandlers(database.db, { env: {}, isMadeUp }));
-  return startPage({ port: 0, company: { id: companyId, name: "Shop" }, ideas, repeating, gate });
+  return startPage({
+    port: 0,
+    company: { id: companyId, name: "Shop" },
+    ideas,
+    repeating,
+    gate,
+    pauseSwitch: createPauseSwitch(database.db),
+  });
 };
 beforeEach(async () => {
   const [company] = await database.admin.insert(companies).values({ name: "Shop" }).returning();
@@ -95,6 +102,19 @@ it("starts, pauses and resumes repeating work", async () => {
   expect((await state()).repeating).toMatchObject([{ status: "paused" }]);
   await post(`/api/repeating/${work!.id}/resume`);
   expect((await state()).repeating).toMatchObject([{ status: "active" }]);
+});
+
+it("pauses everything and switches it on again", async () => {
+  await suggest("first");
+  expect(await state()).toMatchObject({ isPaused: false });
+  await post("/api/pause");
+  const { idea, isPaused } = await state();
+  expect(isPaused).toBe(true);
+  expect(JSON.parse((await post(`/api/ideas/${idea!.id}/yes`)).text)).toMatchObject({
+    status: "blocked",
+  });
+  await post("/api/resume");
+  expect(await state()).toMatchObject({ isPaused: false, idea: { noticed: "first" } });
 });
 
 it("refuses other websites, which can reach this computer through the owner's browser", async () => {

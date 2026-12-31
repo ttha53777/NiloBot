@@ -1,6 +1,7 @@
 # ADR-0004: Autonomy, budgets and approvals
 
-- **Status:** Proposed
+- **Status:** Proposed. Partly built in [ADR-0013](0013-ideas-and-the-first-gate.md) and
+  [ADR-0018](0018-pause-reads-and-expiry.md)
 - **Date:** 2026-12-27
 
 ## Context

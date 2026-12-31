@@ -8,6 +8,7 @@ import {
 } from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
 import { startRuntime, type Runtime } from "@nilobot/runtime";
+import { createPauseSwitch } from "@nilobot/policy";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { createIdeas } from "./ideas.js";
@@ -210,4 +211,11 @@ it("lets the reply go only to the person who wrote", async () => {
     .from(agentThreads)
     .where(eq(agentThreads.companyId, companyId));
   expect(threads).toMatchObject([{ emailsOnlyTo: "priya@x.example" }]);
+});
+
+it("finds nobody while NiloBot is paused", async () => {
+  await work.start(companyId, "unanswered_customers");
+  await createPauseSwitch(database.db).pause(companyId);
+  await look();
+  expect(await asked()).toEqual([]);
 });
