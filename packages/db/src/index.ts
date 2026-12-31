@@ -54,6 +54,8 @@ export function connect(appUrl: string): Database {
   const pool = new pg.Pool({ connectionString: appUrl });
   // Without a listener, losing an idle connection would crash the process. The pool replaces it.
   pool.on("error", (error) => console.error("Lost an idle database connection:", error.message));
+  // The same for a connection in use, which the pool does not listen to. Its query still fails.
+  pool.on("connect", (client) => client.on("error", () => undefined));
   const raw = drizzle(pool, { schema });
   const db: Db = {
     forCompany: (companyId, work) =>
