@@ -80,6 +80,10 @@ export const ideaTools = (ideas: Ideas) => [
           throw new ToolError("This topic was suggested before. Do not suggest it again.");
         case "one-per-run":
           throw new ToolError("You already saved one idea now. Mention the rest in your reply.");
+        case "wrong-recipient":
+          throw new ToolError(
+            "This work is about one person's message, so the email may only go to that person. Use the address you were given.",
+          );
         case "too-many":
           throw new ToolError("The owner has enough ideas waiting. Suggest nothing for now.");
       }

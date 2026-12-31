@@ -214,7 +214,7 @@ your Services page to improve search ranking. Undo").
 | --- | --- | --- |
 | `apps/web` | 1 | Owner-facing web app |
 | `apps/api` | 1, 5 | Public API, auth, webhooks |
-| `apps/worker` | 3, 4 | Agent loop and background execution |
+| `apps/worker` | 3, 4 | Agent loop and background execution. For now also the owner's local page |
 | `apps/node-agent` | 7 | Local hardware detection and model install |
 | `packages/core` | all | Shared domain types and IDs |
 | `packages/db` | all | Database schema, migrations and connection |

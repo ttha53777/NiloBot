@@ -86,9 +86,11 @@ when the worker starts after that:
 
 ```sh
 pnpm worker                   # in one terminal
-pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
-pnpm repeating "Olive & Ember"    # what it keeps doing; pause or resume it
+pnpm page "Olive & Ember"     # what it suggests, what it keeps doing and what was done
 ```
+
+The page opens at http://127.0.0.1:4310, for this computer only. `pnpm ideas` and `pnpm repeating` do the same in
+the terminal.
 
 Once you said yes to a reply for someone who wrote, NiloBot offers to keep doing that. It then looks every 15
 minutes for people who waited a day without an answer ([ADR-0016](docs/adr/0016-repeating-work.md)).

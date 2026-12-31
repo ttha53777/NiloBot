@@ -25,5 +25,6 @@ export default defineConfig(
       ],
     },
   },
+  { files: ["apps/worker/page/*.js"], languageOptions: { globals: globals.browser } },
   { files: ["**/*.mjs"], languageOptions: { globals: globals.node } },
 );

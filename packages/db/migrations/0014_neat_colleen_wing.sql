@@ -1,0 +1,1 @@
+ALTER TABLE "agent_threads" ADD COLUMN "emails_only_to" text;

@@ -13,14 +13,18 @@ export const INBOX_CHANNEL = "agent_inbox";
 /** Older messages are not even loaded. The context keeps far fewer. */
 const MAX_HISTORY = 500;
 
-/** Starting one with the same `id` again returns it. */
+/**
+ * Starting one with the same `id` again returns it. With `emailsOnlyTo`, emails suggested in it may
+ * go to nobody else.
+ */
 export async function startThread(
   db: Db,
   companyId: CompanyId,
   id: string = randomUUID(),
+  { emailsOnlyTo }: { emailsOnlyTo?: string } = {},
 ): Promise<ThreadRef> {
   await db.forCompany(companyId, (tx) =>
-    tx.insert(agentThreads).values({ id, companyId }).onConflictDoNothing(),
+    tx.insert(agentThreads).values({ id, companyId, emailsOnlyTo }).onConflictDoNothing(),
   );
   return { companyId, threadId: id };
 }

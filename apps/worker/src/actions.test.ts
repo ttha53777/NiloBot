@@ -66,7 +66,7 @@ describe("the made-up restaurant's outbox", () => {
     const proof = await repeat.perform(COMPANY, action, "idea:2");
     expect(await repeat.perform(COMPANY, action, "idea:3")).toEqual(proof);
     expect(await createRepeatingWork(database.db).list(COMPANY)).toEqual([
-      { id: proof.id, kind: "unanswered_customers", status: "active" },
+      { id: proof.id, kind: "unanswered_customers", status: "active", gaveUpOn: [] },
     ]);
   });
 });

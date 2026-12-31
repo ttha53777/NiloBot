@@ -3,7 +3,7 @@
 export { createHermesClient, type HermesClient } from "./hermes/client.js";
 export { forgetHermesWork } from "./hermes/forget.js";
 export { startToolServer } from "./hermes/tool-server.js";
-export { createIdeas, type Idea, type Ideas } from "./ideas.js";
+export { createIdeas, type AnsweredIdea, type Idea, type Ideas } from "./ideas.js";
 export { createHermesRun, type HermesOptions } from "./hermes/run.js";
 export {
   forgetConversationsThatUsed,

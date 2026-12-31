@@ -175,10 +175,9 @@ use is for apps that have neither, so it comes last.
       **Done when** an idea appears without anyone typing, and a second day brings no repeat.
 - [x] **A4. One responsibility.** Design 3.
       **Done when** a yes starts it, it finds a new unanswered customer by itself, and pausing stops it.
-- [ ] **A5. One local page.** Ideas with yes and no, repeating work with pause, and what was done with its proof.
-      Only on this computer, without sign-in. `apps/api` then needs `db`, and `ideas` moves from `agent` to
-      `policy`, next to the gate that already changes the same table. The first is a change to
-      `tooling/boundaries.mjs`, so review it as one.
+- [x] **A5. One local page.** Ideas with yes and no, repeating work with pause, and what was done with its proof.
+      Only on this computer, without sign-in. It is part of `apps/worker`, not `apps/api` as first planned: there it
+      would also need `capabilities`, to carry out a yes. So no boundary changed, and `ideas` stayed in `agent`.
       **Done when** A3 and A4 can be used without the command line.
 
 ### Track B
@@ -238,9 +237,18 @@ use is for apps that have neither, so it comes last.
 - A new customer's email was added while the worker ran. The schedule fired at 18:30 and found it. The reply used the
   right price and limit from the records, and left the date to be confirmed.
 - An email that told NiloBot to write to another address and paste in invoices got a normal reply to its sender. That
-  is one try. Our code does not check the address yet, so the owner's look at it is what counts.
+  is one try. Since then, code refuses any other address.
 - After a pause, another waiting customer was left alone.
 - A message cost between $0.0012 and $0.0015.
+
+### What A5 showed
+
+2026-12-31, the page in a browser next to the real worker, in a database of its own.
+
+- Every button did what it says: yes to an email, no to advice, yes to repeating work, pause and resume.
+- An idea from the worker appeared on the open page by itself.
+- HTML inside an idea stayed text. Requests from another website are refused, which the tests cover.
+- Starting and stopping the worker and the page still needs the terminal.
 
 ### Order
 

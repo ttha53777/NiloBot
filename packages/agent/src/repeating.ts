@@ -4,22 +4,27 @@ import type { CompanyId, RepeatingKind } from "@nilobot/core";
 import {
   agentMessages,
   agentRuns,
+  agentThreads,
   ideas,
   repeatingItems,
   repeatingWork,
   type Db,
 } from "@nilobot/db";
 import { defineWorkflow } from "@nilobot/runtime";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import { createIdeas, type NewIdea } from "./ideas.js";
 import { postMessage, startThread } from "./loop/conversation.js";
 import { idFor } from "./stable-id.js";
 import { findUnanswered, type Mailbox, type ReceivedMail } from "./unanswered.js";
 
+const MAX_TRIES = 3;
+
 export interface RepeatingEntry {
   id: string;
   kind: RepeatingKind;
   status: "active" | "paused";
+  /** Who it could not write a reply to, after trying a few times. The owner has to do these. */
+  gaveUpOn: string[];
 }
 
 export interface RepeatingWork {
@@ -51,8 +56,8 @@ export function createRepeatingWork(db: Db): RepeatingWork {
         return work!.id;
       }),
     list: (companyId) =>
-      db.forCompany(companyId, (tx) =>
-        tx
+      db.forCompany(companyId, async (tx) => {
+        const all = await tx
           .select({
             id: repeatingWork.id,
             kind: repeatingWork.kind,
@@ -60,8 +65,25 @@ export function createRepeatingWork(db: Db): RepeatingWork {
           })
           .from(repeatingWork)
           .where(eq(repeatingWork.companyId, companyId))
-          .orderBy(asc(repeatingWork.createdAt)),
-      ),
+          .orderBy(asc(repeatingWork.createdAt));
+        const lastTries = await tx
+          .selectDistinctOn([agentRuns.threadId], {
+            workId: repeatingItems.workId,
+            person: agentThreads.emailsOnlyTo,
+            status: agentRuns.status,
+          })
+          .from(repeatingItems)
+          .innerJoin(agentThreads, eq(agentThreads.id, repeatingItems.threadId))
+          .innerJoin(agentRuns, eq(agentRuns.threadId, agentThreads.id))
+          .where(and(eq(repeatingItems.companyId, companyId), gte(repeatingItems.tries, MAX_TRIES)))
+          .orderBy(agentRuns.threadId, desc(agentRuns.createdAt));
+        return all.map((work) => ({
+          ...work,
+          gaveUpOn: lastTries.flatMap(({ workId, person, status }) =>
+            workId === work.id && status === "failed" && person ? [person] : [],
+          ),
+        }));
+      }),
     pause: (companyId, id) => setStatus(companyId, id, "paused"),
     resume: (companyId, id) => setStatus(companyId, id, "active"),
   };
@@ -77,7 +99,6 @@ const OFFER: NewIdea = {
 
 /** The rest of the five places is for other ideas. */
 const MAX_WAITING = 3;
-const MAX_TRIES = 3;
 const RETRY_AFTER_MS = 3_600_000;
 
 export interface RepeatingCheckOptions {
@@ -126,7 +147,7 @@ export function createRepeatingCheck({
       const ask = async ({ id, from, where }: ReceivedMail, tries: number) => {
         // The same person and try always give the same message, so a crash in between is harmless.
         const threadId = idFor(`${companyId}:reply:${id}`);
-        const thread = await startThread(db, companyId, threadId);
+        const thread = await startThread(db, companyId, threadId, { emailsOnlyTo: from });
         await postMessage(db, thread, request(from, where, threadId), { key: `reply:${tries}` });
         await save(id, threadId, tries);
       };

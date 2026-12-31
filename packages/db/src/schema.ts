@@ -199,7 +199,16 @@ export const connections = pgTable(
 /** One conversation between a company and the agent. */
 export const agentThreads = pgTable(
   "agent_threads",
-  { id: uuid("id").primaryKey().defaultRandom(), companyId: companyId(), createdAt: createdAt() },
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    /**
+     * Set when it is about one person's message. Emails suggested in it may then go to nobody else,
+     * whatever that message says.
+     */
+    emailsOnlyTo: text("emails_only_to"),
+    createdAt: createdAt(),
+  },
   (t) => [
     unique("agent_threads_company_id").on(t.companyId, t.id),
     index("agent_threads_company_created").on(t.companyId, t.createdAt),

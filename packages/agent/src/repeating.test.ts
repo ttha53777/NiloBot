@@ -1,5 +1,11 @@
 import type { CompanyId } from "@nilobot/core";
-import { agentMessages, agentRuns, companies, ideas as ideasTable } from "@nilobot/db";
+import {
+  agentMessages,
+  agentRuns,
+  agentThreads,
+  companies,
+  ideas as ideasTable,
+} from "@nilobot/db";
 import { createTestDatabase, type TestDatabase } from "@nilobot/db/testing";
 import { startRuntime, type Runtime } from "@nilobot/runtime";
 import { eq } from "drizzle-orm";
@@ -138,7 +144,7 @@ it("stops when paused, and goes on when resumed", async () => {
   await look();
   expect(await asked()).toEqual([]);
   expect(await work.list(companyId)).toEqual([
-    { id, kind: "unanswered_customers", status: "paused" },
+    { id, kind: "unanswered_customers", status: "paused", gaveUpOn: [] },
   ]);
   await work.resume(companyId, id);
   await look();
@@ -186,6 +192,7 @@ it("tries again after a failure, an hour later and three times at most", async (
     await agentFinishes("failed");
   }
   expect(await asked()).toEqual(["mail-dana", "mail-dana", "mail-dana"]);
+  expect(await work.list(companyId)).toMatchObject([{ gaveUpOn: ["dana@x.example"] }]);
 }, 15_000);
 
 it("does nothing without a mailbox", async () => {
@@ -193,4 +200,14 @@ it("does nothing without a mailbox", async () => {
   await work.start(companyId, "unanswered_customers");
   await look();
   expect(await asked()).toEqual([]);
+});
+
+it("lets the reply go only to the person who wrote", async () => {
+  await work.start(companyId, "unanswered_customers");
+  await look();
+  const threads = await database.admin
+    .select()
+    .from(agentThreads)
+    .where(eq(agentThreads.companyId, companyId));
+  expect(threads).toMatchObject([{ emailsOnlyTo: "priya@x.example" }]);
 });

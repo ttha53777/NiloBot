@@ -21,6 +21,8 @@ answer. The owner should not have to say each time that they want a reply writte
    whatever the owner answered. A failed attempt is repeated after an hour, three times at most.
 6. **One person at a time,** and none while three ideas are waiting.
 7. **The sender's words are never in the request to the agent.** It reads them with a tool, as information.
+8. **A reply can only go to the person who wrote.** The conversation stores that address, and saving an idea with
+   another one is refused in code, whatever the message or the model says.
 
 For now only the made-up restaurant has a mailbox that NiloBot reads by itself. A real one needs the complete gate.
 
@@ -33,5 +35,7 @@ pause and resume it.
 
 - This brings more than the one idea a day of [ADR-0015](0015-our-own-loop-by-default.md), but only after a yes.
 - A second kind of repeating work needs code for what to look for. We share more once there are two.
-- After three failed attempts a person is skipped, and the owner is not told yet. The page in step A5 should show it.
+- After three failed attempts a person is skipped, and the owner's page says who.
+- When Hermes asks, we do not know which conversation it is in. So while such a reply is being written, all of that
+  company's emails are held to that address.
 - A draft that is never sent does not come back as a reminder.
