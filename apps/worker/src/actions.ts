@@ -1,4 +1,5 @@
 // How NiloBot does what the owner said yes to. Only the policy gate calls these (ADR-0013).
+import { createRepeatingWork } from "@nilobot/agent";
 import {
   ComposioError,
   createDemoOutbox,
@@ -16,9 +17,21 @@ export function actionHandlers(
   db: Db,
   { env, isMadeUp }: { env: NodeJS.ProcessEnv; isMadeUp: boolean },
 ): ActionHandlers {
-  if (isMadeUp) return { email_draft: outboxHandler(db) };
+  const repeat = repeatHandler(db);
+  if (isMadeUp) return { email_draft: outboxHandler(db), repeat };
   const canConnect = Boolean(env["ENCRYPTION_KEY"] && env["COMPOSIO_API_KEY"]);
-  return { email_draft: gmailHandler(canConnect ? openApps(db, env).google() : null) };
+  return { email_draft: gmailHandler(canConnect ? openApps(db, env).google() : null), repeat };
+}
+
+/** Only switches it on. Everything it finds waits for a yes of its own. */
+function repeatHandler(db: Db): ActionHandlers["repeat"] {
+  const repeating = createRepeatingWork(db);
+  return {
+    missing: () => Promise.resolve(null),
+    async perform(companyId, { work }) {
+      return { where: "repeating_work", id: await repeating.start(companyId, work) };
+    },
+  };
 }
 
 function outboxHandler(db: Db): EmailHandler {

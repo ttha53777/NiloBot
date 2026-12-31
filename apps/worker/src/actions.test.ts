@@ -1,3 +1,4 @@
+import { createRepeatingWork } from "@nilobot/agent";
 import { ComposioError, NotConnectedError } from "@nilobot/capabilities";
 import type { CompanyId } from "@nilobot/core";
 import { companies, demoOutbox } from "@nilobot/db";
@@ -56,6 +57,16 @@ describe("the made-up restaurant's outbox", () => {
     expect(await email_draft.perform(COMPANY, EMAIL, "idea:1")).toEqual(first);
     expect(await database.admin.select().from(demoOutbox)).toMatchObject([
       { id: first.id, ...DRAFT },
+    ]);
+  });
+
+  it("switches repeating work on once, and proves it", async () => {
+    const { repeat } = actionHandlers(database.db, { env: {}, isMadeUp: true });
+    const action = { kind: "repeat", work: "unanswered_customers" } as const;
+    const proof = await repeat.perform(COMPANY, action, "idea:2");
+    expect(await repeat.perform(COMPANY, action, "idea:3")).toEqual(proof);
+    expect(await createRepeatingWork(database.db).list(COMPANY)).toEqual([
+      { id: proof.id, kind: "unanswered_customers", status: "active" },
     ]);
   });
 });

@@ -25,6 +25,7 @@ website check. Other packages are placeholders. Our own loop is the agent (ADR-0
 Hermes, two containers per company (ADR-0012), is optional: an office with private data and no internet, and a
 researcher the other way around. Only the company in `HERMES_COMPANY` uses it. Both save ideas, and the owner's
 yes carries them out through the gate (ADR-0013). The made-up restaurant gets a review by itself every day.
+After a yes, NiloBot also keeps writing replies for its customers who got no answer, each with its own yes (ADR-0016).
 
 ## Rules
 

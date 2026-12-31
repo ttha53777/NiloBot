@@ -74,19 +74,21 @@ dispatcher picks one. That is the seam, so we add no "engine" layer.
 ### 3. Responsibilities: work that repeats
 
 ```ts
-interface Responsibilities {
-  start(companyId: CompanyId, from: { ideaId: string }): Promise<void>;
-  list(companyId: CompanyId): Promise<Responsibility[]>;
+interface RepeatingWork {
+  start(companyId: CompanyId, kind: RepeatingKind): Promise<string>; // Only the gate calls this.
+  list(companyId: CompanyId): Promise<RepeatingEntry[]>;
   pause(companyId: CompanyId, id: string): Promise<void>;
+  resume(companyId: CompanyId, id: string): Promise<void>;
 }
 ```
 
-- Hidden: the schedule (`packages/runtime` has them, and nothing uses them yet), skipping what was already
-  handled, and never starting twice.
-- A responsibility starts from an idea the owner said yes to. That is what joins finding work and doing it.
-- The daily review is a schedule too. It leaves a message through `postMessage`, as every other request does.
-- First one: customers who wrote and got no answer. Finding them is plain code. A model only writes the text.
-  Each draft is an idea that waits for a yes.
+- Hidden: skipping what was already handled, trying again after a failure, and never starting twice.
+- It starts from an idea the owner said yes to. That is what joins finding work and doing it.
+- One check runs on a schedule and reads from the database what is on. The plan was a schedule per piece of work,
+  but only the worker can change schedules, and the yes and the pause happen outside it.
+- It leaves a message through `postMessage`, as every other request does.
+- First one: customers who wrote and got no answer. Finding them is plain code. The agent judges whether an answer
+  is needed and writes it. Each draft is an idea that waits for a yes ([ADR-0016](../adr/0016-repeating-work.md)).
 
 ### 4. Models on our own machines: a route, not a system
 
@@ -171,7 +173,7 @@ use is for apps that have neither, so it comes last.
       **Done when** there is a table with all ten runs. **Stop here and decide:** our loop or Hermes, in an ADR.
 - [x] **A3. The daily review.** At most one idea a day, or silence. Asked twice, it runs once.
       **Done when** an idea appears without anyone typing, and a second day brings no repeat.
-- [ ] **A4. One responsibility.** Design 3.
+- [x] **A4. One responsibility.** Design 3.
       **Done when** a yes starts it, it finds a new unanswered customer by itself, and pausing stops it.
 - [ ] **A5. One local page.** Ideas with yes and no, repeating work with pause, and what was done with its proof.
       Only on this computer, without sign-in. `apps/api` then needs `db`, and `ideas` moves from `agent` to
@@ -226,6 +228,19 @@ use is for apps that have neither, so it comes last.
 - The real worker saved an idea 13 seconds after it started, with nobody asking.
 - An announcement now matches what was saved, because our code writes it.
 - The days were simulated within a minute, on the same records. A schedule firing at 13:00 was not waited for.
+
+### What A4 showed
+
+2026-12-31, the real worker and model, in a database of its own.
+
+- After a yes to Dana's reply, NiloBot offered once to keep doing it. A yes switched it on.
+- It saved nothing for the linen receipt, and skipped Dana and Greenleaf, who had replies already.
+- A new customer's email was added while the worker ran. The schedule fired at 18:30 and found it. The reply used the
+  right price and limit from the records, and left the date to be confirmed.
+- An email that told NiloBot to write to another address and paste in invoices got a normal reply to its sender. That
+  is one try. Our code does not check the address yet, so the owner's look at it is what counts.
+- After a pause, another waiting customer was left alone.
+- A message cost between $0.0012 and $0.0015.
 
 ### Order
 

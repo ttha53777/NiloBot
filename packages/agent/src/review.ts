@@ -1,10 +1,10 @@
 // The daily review: NiloBot looks at the business without being asked. It leaves a message for the
 // agent, as every other request does. What the owner sees is the idea, not the review.
-import { createHash } from "node:crypto";
 import type { CompanyId } from "@nilobot/core";
 import type { Db } from "@nilobot/db";
 import { defineWorkflow } from "@nilobot/runtime";
 import { postMessage, startThread } from "./loop/conversation.js";
+import { idFor } from "./stable-id.js";
 
 const REVIEW = `This is your daily review. Nobody asked a question, and nobody reads your reply. Only an idea you save reaches the owner.
 
@@ -33,16 +33,4 @@ export function createDailyReview({
       await postMessage(db, thread, REVIEW, { key: "review" });
     });
   });
-}
-
-/** The same name always gives the same ID. */
-function idFor(name: string): string {
-  const hex = createHash("sha256").update(name).digest("hex");
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `8${hex.slice(13, 16)}`, // Version 8: made in our own way.
-    `8${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join("-");
 }

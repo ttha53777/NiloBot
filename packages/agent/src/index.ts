@@ -21,6 +21,12 @@ export {
   type AgentRunInput,
   type RunLimits,
 } from "./loop/run.js";
+export {
+  createRepeatingCheck,
+  createRepeatingWork,
+  type RepeatingEntry,
+  type RepeatingWork,
+} from "./repeating.js";
 export { createDailyReview } from "./review.js";
 export { describeSituation } from "./situation.js";
 export { companyFactsTool } from "./tools/company-facts.js";
@@ -39,6 +45,7 @@ export {
   type ToolContext,
   type ToolEffect,
 } from "./tools/tool.js";
+export { type Mailbox, type ReceivedMail } from "./unanswered.js";
 export { websiteTools } from "./tools/website.js";
 export { checkWebsite, type WebsiteReport } from "./website/check-website.js";
 export { findProblems, type Finding, type Severity } from "./website/find-problems.js";

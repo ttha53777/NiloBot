@@ -101,7 +101,8 @@ export function createGate(db: Db, handlers: ActionHandlers): Gate {
           : { status: "answered" };
       }
 
-      const handler = handlers[action.kind];
+      // Each kind has the handler for exactly that kind, which TypeScript cannot follow here.
+      const handler = handlers[action.kind] as ActionHandler<Doable>;
       const needs = await handler.missing(companyId, action);
       if (needs !== null) return { status: "blocked", needs };
       if (!(await move(companyId, ideaId, "proposed", "doing", "action.started"))) {

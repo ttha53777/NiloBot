@@ -16,6 +16,7 @@
     "chat": "node --env-file-if-exists=../../.env dist/chat.js",
     "compare": "node --env-file-if-exists=../../.env dist/compare.js",
     "ideas": "node --env-file-if-exists=../../.env dist/ideas.js",
+    "repeating": "node --env-file-if-exists=../../.env dist/repeating.js",
     "connect-app": "node --env-file-if-exists=../../.env dist/connect.js",
     "disconnect-app": "node --env-file-if-exists=../../.env dist/disconnect.js"
   },

@@ -15,7 +15,10 @@ const perform = vi.fn<() => Promise<Proof>>();
 
 beforeAll(async () => {
   database = await createTestDatabase();
-  gate = createGate(database.db, { email_draft: { missing, perform } });
+  gate = createGate(database.db, {
+    email_draft: { missing, perform },
+    repeat: { missing, perform },
+  });
 });
 afterAll(() => database.close());
 beforeEach(async () => {

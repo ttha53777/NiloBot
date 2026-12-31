@@ -19,6 +19,8 @@ const TABLES = [
   "agent_messages",
   "company_facts",
   "ideas",
+  "repeating_work",
+  "repeating_items",
   "demo_outbox",
   "audit_log",
 ];
@@ -47,6 +49,10 @@ function rowsFor(company: string, letter: string) {
     insert into company_facts (company_id, fact, source) values ('${company}', 'f', 'owner');
     insert into ideas (company_id, topic, noticed, evidence, why, action)
       values ('${company}', 't', 'n', 'e', 'w', '{}');
+    insert into repeating_work (id, company_id, kind)
+      values ('${id(4)}', '${company}', 'unanswered_customers');
+    insert into repeating_items (company_id, work_id, item)
+      values ('${company}', '${id(4)}', 'i');
     insert into demo_outbox (company_id, key, "to", subject, body)
       values ('${company}', 'k', 't', 's', 'b');
     insert into audit_log (company_id, event, subject, detail)
@@ -138,6 +144,8 @@ describe("links between tables", () => {
     `insert into agent_messages (company_id, thread_id, run_id, key, content)
        values ('${A}', '00000000-0000-4000-8000-00000000002a',
          '00000000-0000-4000-8000-00000000003b', 'y', '{}')`,
+    `insert into repeating_items (company_id, work_id, item)
+       values ('${A}', '00000000-0000-4000-8000-00000000004b', 'j')`,
     `insert into website_pages (company_id, check_id, url, title, description, text)
        values ('${A}', '00000000-0000-4000-8000-00000000001b', 'u', 't', 'd', 'x')`,
     `insert into website_findings

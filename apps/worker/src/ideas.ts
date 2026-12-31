@@ -1,7 +1,7 @@
 // Shows what NiloBot suggests, one idea at a time, and does it on a yes: pnpm ideas "Company name"
 import { createInterface } from "node:readline/promises";
 import { createIdeas, type Idea } from "@nilobot/agent";
-import type { IdeaAction } from "@nilobot/core";
+import type { IdeaAction, Proof } from "@nilobot/core";
 import { connect, databaseUrls, migrateDatabase } from "@nilobot/db";
 import { createGate, type Outcome } from "@nilobot/policy";
 import { actionHandlers } from "./actions.js";
@@ -62,9 +62,7 @@ try {
 function report(outcome: Outcome): string {
   switch (outcome.status) {
     case "done":
-      return outcome.proof.where === "gmail"
-        ? "Done. The draft is in your Gmail. Nothing was sent."
-        : `Done. The draft is in the demo outbox (${outcome.proof.id}). Nothing was sent.`;
+      return `Done. ${whereItIs(outcome.proof)}`;
     case "with-owner":
       return "Good. I will leave it with you.";
     case "blocked":
@@ -75,6 +73,17 @@ function report(outcome: Outcome): string {
       return "Something went wrong halfway. It may have happened, so check before you do it yourself.";
     case "answered":
       return "This was already answered.";
+  }
+}
+
+function whereItIs({ where, id }: Proof): string {
+  switch (where) {
+    case "gmail":
+      return "The draft is in your Gmail. Nothing was sent.";
+    case "outbox":
+      return `The draft is in the demo outbox (${id}). Nothing was sent.`;
+    case "repeating_work":
+      return `I keep looking from now on. To pause it: pnpm repeating "${company}"`;
   }
 }
 
@@ -108,6 +117,8 @@ function plan(action: IdeaAction): string {
         "",
         action.body.replace(/^/gm, "  "),
       ].join("\n");
+    case "repeat":
+      return "I would look for people who wrote to you and got no answer for a day, and write a reply for each. You still say yes or no to every reply, and you can pause this at any time.";
     case "advice":
       return `This is something for you to do:\n${action.text.replace(/^/gm, "  ")}`;
   }

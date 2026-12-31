@@ -21,6 +21,7 @@
     "disconnect": "tsc -b && pnpm --silent --filter @nilobot/worker disconnect-app",
     "compare": "tsc -b && pnpm --silent --filter @nilobot/worker compare",
     "ideas": "tsc -b && pnpm --silent --filter @nilobot/worker ideas",
+    "repeating": "tsc -b && pnpm --silent --filter @nilobot/worker repeating",
     "check-website": "tsc -b && pnpm --silent --filter @nilobot/worker check-website"
   },
   "devDependencies": {

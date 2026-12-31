@@ -1,4 +1,11 @@
-import type { CompanyId, IdeaAction, Message, ModelUsage, Proof } from "@nilobot/core";
+import type {
+  CompanyId,
+  IdeaAction,
+  Message,
+  ModelUsage,
+  Proof,
+  RepeatingKind,
+} from "@nilobot/core";
 import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
@@ -321,6 +328,54 @@ export const ideas = pgTable(
       "ideas_status",
       sql`${t.status} in ('proposed', 'declined', 'doing', 'done', 'failed', 'unknown', 'with_owner')`,
     ),
+  ],
+);
+
+/** Work that NiloBot repeats because the owner said yes to it once. */
+export const repeatingWork = pgTable(
+  "repeating_work",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    kind: text("kind").$type<RepeatingKind>().notNull(),
+    status: text("status", { enum: ["active", "paused"] })
+      .notNull()
+      .default("active"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("repeating_work_company_id").on(t.companyId, t.id),
+    unique("repeating_work_company_kind").on(t.companyId, t.kind),
+    check("repeating_work_kind", sql`${t.kind} in ('unanswered_customers')`),
+    check("repeating_work_status", sql`${t.status} in ('active', 'paused')`),
+  ],
+);
+
+/** What repeating work already dealt with, so that it never comes back to it. */
+export const repeatingItems = pgTable(
+  "repeating_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    companyId: companyId(),
+    workId: uuid("work_id").notNull(),
+    /** What it was about, such as the ID of an email. */
+    item: text("item").notNull(),
+    /**
+     * The conversation it was given to the agent in, or null if nothing was left to do. Not a link:
+     * deleting the conversation must not make the work start over.
+     */
+    threadId: uuid("thread_id"),
+    tries: integer("tries").notNull().default(1),
+    triedAt: timestamp("tried_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    inCompany(
+      "repeating_items_work_fk",
+      [t.companyId, t.workId],
+      [repeatingWork.companyId, repeatingWork.id],
+    ),
+    unique("repeating_items_work_item").on(t.workId, t.item),
   ],
 );
 

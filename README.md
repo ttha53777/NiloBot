@@ -87,7 +87,11 @@ when the worker starts after that:
 ```sh
 pnpm worker                   # in one terminal
 pnpm ideas "Olive & Ember"    # what it suggests; answer yes or no
+pnpm repeating "Olive & Ember"    # what it keeps doing; pause or resume it
 ```
+
+Once you said yes to a reply for someone who wrote, NiloBot offers to keep doing that. It then looks every 15
+minutes for people who waited a day without an answer ([ADR-0016](docs/adr/0016-repeating-work.md)).
 
 To use Hermes for it instead ([plan](docs/plans/hermes-mvp.md)), set the other `HERMES_` values too, with
 `HERMES_COMPANY="Olive & Ember"`. The image takes several GB of disk:
